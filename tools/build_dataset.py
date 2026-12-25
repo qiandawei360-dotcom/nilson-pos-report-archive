@@ -563,6 +563,18 @@ META["counts"] = {
     "sources": len({e["source_url"] for e in ENTRIES}),
 }
 
+import csv
+COLS = ["id", "edition", "data_year", "issue", "section", "vendor", "metric", "value_text",
+        "unit", "caliber", "grade", "status", "source_type", "source_published",
+        "source_url", "local_raw", "notes"]
+csv_path = os.path.join(BASE, "data", "nilson_pos_2024_2026.csv")
+with open(csv_path, "w", encoding="utf-8-sig", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=COLS, extrasaction="ignore")
+    w.writeheader()
+    for e in ENTRIES:
+        w.writerow(e)
+print(f"written: {csv_path}")
+
 out = os.path.join(BASE, "data", "nilson_pos_2024_2026.json")
 with open(out, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, indent=1)
