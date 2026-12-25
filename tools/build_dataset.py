@@ -569,7 +569,7 @@ COLS = ["id", "edition", "data_year", "issue", "section", "vendor", "metric", "v
         "source_url", "local_raw", "notes"]
 csv_path = os.path.join(BASE, "data", "nilson_pos_2024_2026.csv")
 with open(csv_path, "w", encoding="utf-8-sig", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=COLS, extrasaction="ignore")
+    w = csv.DictWriter(f, fieldnames=COLS, extrasaction="ignore", lineterminator="\n")
     w.writeheader()
     for e in ENTRIES:
         w.writerow(e)
