@@ -102,7 +102,8 @@ nilson-report-archive/
 │   ├── nilson_pos_2024_2026.json      条目化数据集（meta / editions / entries / conflicts / coverage）
 │   └── pos_articles_index.json        出版方文章清单（历年在库 POS 相关文章索引）
 ├── sources/
-│   └── source_list.md                 来源清单：逐条 source_url、来源类型、分级、获取方式
+│   ├── source_list.md                 来源清单：逐条 source_url、来源类型、分级、获取方式
+│   └── gap_register.md                缺口登记：待补/待确认逐条写清缺什么、卡在哪、补齐后怎么做
 ├── raw/
 │   ├── nr_article_<id>.json           出版方官网 API 原始响应（6 篇）
 │   └── <id>_<slug>.txt                出版方正文纯文本存档（6 篇）
@@ -114,8 +115,11 @@ nilson-report-archive/
 ## 6. 复现与更新
 
 ```bash
-python3 tools/build_dataset.py    # 重建 data/nilson_pos_2024_2026.json
-python3 tools/build_index.py      # 重建 index.html（自动 gzip+base64 内嵌数据）
+python3 tools/build_dataset.py    # 重建 data/nilson_pos_2024_2026.json + .csv
+python3 tools/build_index.py      # 重建 index.html（自动 gzip+base64 内嵌数据，mtime 固定 0 可复现）
+python3 tools/build_sources.py    # 重建 sources/source_list.md
+python3 tools/build_gaps.py       # 重建 sources/gap_register.md
+node    tools/verify_page.js      # 离线页渲染验收（16 项检查）
 ```
 
 抓取出版方原文（无需 API Key，官网公开 REST）：
@@ -134,7 +138,20 @@ curl -sS "https://nilsonreport.com/wp-json/wp/v2/articles?search=POS&per_page=10
 `tools/build_dataset.py` 中的条目为**人工转录**，新增数据请在该脚本内按同一 schema 追加，
 不要直接改生成的 JSON，否则下次重跑会被覆盖。
 
-## 7. 对外引用须知
+## 7. 缺口登记（保持待补）
+
+用户已确认**无订阅原件**，以下缺口按现状保持「待补 / 待确认」，**不做推测性回填**：
+
+| 类别 | 数量 | 说明 |
+|---|---|---|
+| 条目级缺口 | 2 条 | `2024-global-top`（2023 年全球排名，待补）、`2026-rank-3`（Centerm 无人值守终端口径，待确认） |
+| 期号待补 | 3 处 | 华智融转述条目 1 处、2026 版栏目 2 处 |
+| 厂商中文译名待补 | 9 个主体 / 10 条目 | Centerm、Datecs、Dspread、Landi、MoreFun、New POS Technology、Topwise、Vanstone、Wuhan Tianyu |
+| 原文存疑 | 1 处 | `2025-rank-1` 中东非洲段数值疑为出版方复制错误，对外不引用该段 |
+
+逐条的「缺什么 / 卡在哪 / 补齐后动作」见 **`sources/gap_register.md`**（由 `tools/build_gaps.py` 从数据集实时生成，不手工维护）。
+
+## 8. 对外引用须知
 
 - 出稿前逐条核对 `status`：标「待补」「待确认」的条目不得直接进对外材料。
 - 引用数字时同时带：**口径（台数/收入）· 数据年 · 来源等级**。例：
