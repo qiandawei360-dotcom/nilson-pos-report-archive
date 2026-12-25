@@ -1,6 +1,6 @@
 # 来源清单
 
-基准日 REF = 2026-12-25 ｜ 独立来源 7 个 ｜ 条目 78 条 ｜ 分级 A×77 / B×1 / C×0
+基准日 REF = 2026-12-25 ｜ 条目直接引用来源 7 个 ｜ 交叉验证来源 4 个 ｜ 合计 10 个 ｜ 条目 78 条 ｜ 分级 A×77 / B×1 / C×0
 
 ## 分级与口径口径（与 README 一致）
 
@@ -101,6 +101,15 @@
 - **覆盖期次**：2026 版
 - **本地原文存档**：`raw/35769_pos-device-shipments-2025-part-2.txt`
 - **引用条目**：8 条（2026-p2-total … 2026-p2-region）
+
+## 交叉验证来源（不作为条目主来源）
+
+| URL | 类型 | 用于验证 |
+|---|---|---|
+| <https://www.linkedin.com/posts/landiglobal_landi-posinnovation-paymenttechnology-activity-7404150331133087744-8Q2v> | 厂商官方社交账号发布（引《尼尔森报告》Issue 1296） | LANDI 官方社交账号称据 Issue 1296 获全球总出货量第 2 名，与出版方官网一致（交叉验证通过）。 |
+| <https://nilsonreport.com/articles/pos-terminal-manufacturer-shipments-worldwide-2024/> | 出版方官网文章正文 | 出版方原文公开文只列前三，该名次来自厂商转述。 |
+| <https://www.momenta.media/zh-hant/article/headline-sunmi-says-it-led-global-android-payment-terminal-shipments-in-2025> | 财经媒体一手报道（引厂商公告与《尼尔森报告》2026年12月刊） | 商米公告与媒体转述同样称统计制造商合计出货 1.18 亿台（交叉验证通过）。 |
+| <https://www.zqrb.cn/gscy/ggkx/2026-08-04/A1785831135289.html> | 权威财经媒体（引上市公司投资者关系答复） | 新大陆投资者关系答复称据 2025 年尼尔森报告其 2024 年 POS 终端出货量位居全球第一（与本期口径一致）。 |
 
 ## 检索与抓取方式
 

@@ -27,7 +27,8 @@ for e in D["entries"]:
 
 lines = []
 lines.append("# 来源清单\n")
-lines.append(f"基准日 REF = {D['meta']['ref_date']} ｜ 独立来源 {len(srcs)} 个 ｜ "
+cross_urls = {x["source_url"] for e in D["entries"] for x in e.get("cross_check", [])}
+lines.append(f"基准日 REF = {D['meta']['ref_date']} ｜ 条目直接引用来源 {len(srcs)} 个 ｜ 交叉验证来源 {len(cross_urls)} 个 ｜ 合计 {len(set(srcs) | cross_urls)} 个 ｜ "
              f"条目 {len(D['entries'])} 条 ｜ 分级 A×"
              f"{sum(1 for e in D['entries'] if e['grade']=='A')} / B×"
              f"{sum(1 for e in D['entries'] if e['grade']=='B')} / C×"
@@ -59,6 +60,18 @@ for i, (url, s) in enumerate(srcs.items(), 1):
         for x in s["cross"]:
             lines.append(f"  - {x['grade']} 级｜{x['source_type']}｜<{x['source_url']}>｜{x['note']}")
     lines.append("")
+
+lines.append("## 交叉验证来源（不作为条目主来源）\n")
+lines.append("| URL | 类型 | 用于验证 |")
+lines.append("|---|---|---|")
+seen_c = set()
+for e in D["entries"]:
+    for x in e.get("cross_check", []):
+        if x["source_url"] in seen_c:
+            continue
+        seen_c.add(x["source_url"])
+        lines.append(f"| <{x['source_url']}> | {x['source_type']} | {x['note']} |")
+lines.append("")
 
 lines.append("## 检索与抓取方式\n")
 lines.append("- 出版方站点开放 WordPress REST API，无需鉴权即可取公开文章正文：")
