@@ -1,0 +1,15 @@
+TITLE: POS Device Shipments 2025—Part 2
+DATE: 2026-12-22
+LINK: https://nilsonreport.com/articles/pos-device-shipments-2025-part-2/
+
+Electronic cash registers (ECRs), QR code and other card readers, payment soundboxes, dongle-type card readers, PIN pads and other POS devices not PCI (payment card industry) certified were not included in issue 1319, which featured shipments of 118.0 million POS terminals worldwide in 2025.
+For the complete ranking, 
+log in and download
+ 
+Issue 1320.
+Of the 42.6 million devices listed in this issue, 54.98% were QR code and other card readers, 21.84% were dongles, 10.34% were payment soundboxes, 7.14% were multilane and PIN entry/contactless-only PIN pads, 3.55% were ECR/EPOS systems and 2.16% were other non-PCI-certified devices.
+Based on totals from manufacturers that reported shipments by region, the majority of QR code readers were shipped to Asia–Pacific (91.33%). Most dongles were shipped to Latin America (51.56%) and Asia–Pacific (32.72%).
+Over 97.67% of payment soundboxes were shipped to Asia–Pacific.
+The Asia–Pacific (39.27%), Latin America (24.38%) and Middle East–Africa (18.98%) regions had double-digit market shares of PIN pad shipments.
+Most ECRs were shipped to Asia–Pacific (47.70%), followed by the US with 20.43%, Europe with 11.60%, Middle East and Africa with 10.94%, Latin America with 8.86% and Canada with 0.48%.
+Prior issues: 1319, 1297, 1296, 1275, 1274, 1251, 1250

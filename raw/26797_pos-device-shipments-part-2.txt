@@ -1,0 +1,11 @@
+TITLE: POS Device Shipments—Part 2
+DATE: 2025-12-08
+LINK: https://nilsonreport.com/articles/pos-device-shipments-2024-part-2/
+
+Electronic cash registers (ECR), QR code readers, POS devices that are not PCI (payment card industry) certified, dongle-type card readers and PIN pads were not included in issue 1296, which featured shipments of 128.1 million POS terminals worldwide in 2024.
+For the complete ranking, 
+log in and download
+ Issue 1297.
+There are 36.9 million devices featured in this issue. Of that amount, 63.35% were QR code readers, 24.48% were dongles, 7.90% were multilane and PIN entry or contactless-only PIN pads, 2.40% were non-PCI-certified devices and 1.87% were ECRs.
+Based on totals from manufacturers that reported shipments by region, the majority of QR code readers were shipped to Asia–Pacific (98.65%). Most dongles were shipped to Asia– Pacific (46.90%) and Latin America (44.09%). A majority of PIN pads went to Asia–Pacific (49.92%), Latin America (28.91%) and Middle East–Africa (11.08%). Of the devices that were not PCI certified, the regions that received the most units were Asia–Pacific (39.59%), Middle East–Africa (27.46%) and Europe (17.85%). Most ECRs were shipped to Asia–Pacific (72.15%).
+Prior issues: 1296, 1275, 1274, 1251, 1250, 1231, 1228
