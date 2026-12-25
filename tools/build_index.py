@@ -18,7 +18,8 @@ DATA = os.path.join(BASE, "data", "nilson_pos_2024_2026.json")
 
 with open(DATA, "rb") as f:
     raw = f.read()
-packed = base64.b64encode(gzip.compress(raw, 9)).decode("ascii")
+# mtime=0：去掉 gzip 头里的构建时间戳，保证同样数据每次构建产出逐字节一致
+packed = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode("ascii")
 
 HTML = """<!DOCTYPE html>
 <html lang="zh-CN">
