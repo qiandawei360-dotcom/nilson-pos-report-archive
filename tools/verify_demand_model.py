@@ -222,8 +222,21 @@ def main() -> int:
     import openpyxl
     wb_x = openpyxl.load_workbook(XLSX)
     check("工作簿恰含 2 个工作表", len(wb_x.worksheets) == 2, str([w.title for w in wb_x.worksheets]))
-    ws1 = wb_x["全球TOP20需求国家或地区"]
-    ws2 = wb_x["TOP10重点攻坚国家或地区"]
+    # 按表头特征识别两张表，不依赖具体表名（Excel 不允许工作表名含半角 "/"）
+    def _hdr(ws):
+        return [str(c.value).replace("\n", "") if c.value else "" for c in ws[4]]
+
+    ws1 = ws2 = None
+    for _ws in wb_x.worksheets:
+        h = _hdr(_ws)
+        if h and h[0] == "排名" and "数据来源/报告名称" in h:
+            ws1 = _ws
+        elif h and h[0] == "攻坚排名" and "TOP20原排名" in h:
+            ws2 = _ws
+    check("识别出 TOP20 工作表", ws1 is not None, str([w.title for w in wb_x.worksheets]))
+    check("识别出 TOP10 工作表", ws2 is not None)
+    check("表名含 TOP20 / TOP10 标识", "TOP20" in ws1.title and "TOP10" in ws2.title,
+          f"{ws1.title} / {ws2.title}")
     h1 = [c.value for c in ws1[4]]
     h2 = [c.value for c in ws2[4]]
     need1 = ["排名", "国家/地区", "所属区域", "需求产品归属（可多选）",

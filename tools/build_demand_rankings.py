@@ -1064,6 +1064,14 @@ def build_markdown(model):
     for s in SOURCES:
         src_lines.append(f"- **{s['id']}**｜{s['name']}｜<{s['url']}>｜{s['use']}")
 
+    turkey_md = (
+        f"7. **土耳其敏感性**：本表按欧洲口径将土耳其剔除，2027 测算约 {cov['turkey_eu_total27'] / 1e6:.2f}M 台；"
+        f"若按中东非洲口径（区域池更小、土耳其权重更高），测算约 {cov['turkey_mea_total27'] / 1e6:.1f}M 台、"
+        f"列非剔除国家第 {cov['turkey_mea_rank_among_eligible']} 位"
+        + (f"，将替换第 10 位（{cov['turkey_mea_displaces']}）进入 TOP10" if cov['turkey_mea_rank_among_eligible'] <= 10 else "，仍不进 TOP10")
+        + "。该差异属区域归属口径选择，建议在定稿前单独复核。"
+    )
+
     text = f"""# 2027 年全球智能 POS 机 / 行业 POS 机 / 支付音箱需求 TOP20 国家/地区 · 方法与来源
 
 > 基准日：{REF_DATE} ｜ 主交付：`reports/2027年全球POS三类产品需求TOP20_国家排名.xlsx`（两个 sheet）｜ 数据文件：`data/pos_2027_demand_model.json`
@@ -1170,7 +1178,7 @@ def build_markdown(model):
 - 46 国合计覆盖全球 2025 年：智能 POS {cov['smart25_coverage_pct']:.1f}%、行业 POS {cov['industry25_coverage_pct']:.1f}%、支付音箱 {cov['sound25_coverage_pct']:.1f}%。
 - TOP20 合计约占 46 国 2027 年三类合计的 {cov['top20_share_total27_pct']:.1f}%；TOP10 约占 {cov['top10_share_total27_pct']:.1f}%。
 - 全球 2027 年三类合计（46 国口径，覆盖 95% 区域分配池）：{sum(x['total27'] for x in rows)/1e6:.1f}M 台；其中智能 POS {sum(x['smart27'] for x in rows)/1e6:.1f}M、行业 POS {sum(x['ind27'] for x in rows)/1e6:.1f}M、支付音箱 {sum(x['sound27'] for x in rows)/1e6:.1f}M。
-- 区域控制数校验：智能 POS 区域加总 = 70,884,777 台，与非 Android 厂商总表一致；行业 POS 区域控制数 = {cov['industry25_global']:.0f} 台，与非 Android 厂商总表差异见 3.1；支付音箱 = 4,409,138 台。
+- 区域控制数校验：智能 POS 区域加总 = 70,884,777 台，与 Nilson 原文 Android 合计一致；行业 POS 区域控制数 = {cov['industry25_global']:,.0f} 台，与非 Android 厂商总表差异见 3.1；支付音箱 = 4,409,138 台。
 
 ## 八、局限与待补
 
@@ -1180,9 +1188,7 @@ def build_markdown(model):
 4. **CAGR 口径**：第三方国别 CAGR 多为价值口径，部分为窄口径（英国零售 POS、南非智能支付终端、土耳其销量、澳大利亚全 POS 终端口径）；未取得国别 CAGR 的国家使用区域兜底值，并在模型中标记 `cagr_is_country=false`。土耳其 IndexBox 来源内部存在冲突：本页《Turkey POS Machine Market》称 2025 存量约 420–480 万台、2026–2035 销量 CAGR 4–6%（取 5.0%），同站另一《Turkey Point-of-Sale (POS) Systems Market》页面称 2026 存量 150–200 万台、价值 CAGR 8–10% / 销量 6–8%；本表采用本页保守值，并将土耳其列为口径敏感项。
 5. **市场规模口径**：Mordor / TechSci / Grand View / Reed / 6Wresearch 的价值口径差异大（如德国 11.21B vs 法国 0.87B、沙特 0.22B vs 阿联酋 3.38B）；市场规模列仅参考，不参与排名。带 * 指该数值由第三方原文复算（如由 2026 年基数与 CAGR 反推 2025 年）；无经核实国别来源的标「待补」，不做插值或均值回填。因此尼日利亚、阿根廷、俄罗斯、哥伦比亚等只展示需求台数与 CAGR，市场规模列标「待补」。
 6. **历史口径**：2023、2024 数据年未单列支付音箱；2026 版 Issue 1296 的欧洲/中东非洲段原文存在数值重复疑点，本表仅采用 Issue 1319 / 1320 的 2025 数据年区域值。
-7. **土耳其敏感性**：本表按欧洲口径将土耳其剔除，2027 测算约 {cov['turkey_eu_total27'] / 1e6:.2f}M 台；若按中东非洲口径（区域池更小、土耳其权重更高），测算约 {cov['turkey_mea_total27'] / 1e6:.1f}M 台、列非剔除国家第 {cov['turkey_mea_rank_among_eligible']} 位
-   + (f"，将替换第 10 位（{cov['turkey_mea_displaces']}）进入 TOP10" if cov['turkey_mea_rank_among_eligible'] <= 10 else "，仍不进 TOP10")
-   + "。该差异属区域归属口径选择，建议在定稿前单独复核。
+{turkey_md}
 8. **俄罗斯**：按欧洲口径列入全球 TOP20，但受制裁/合规限制，不建议作为重点攻坚；已从 TOP10 剔除。
 
 ## 九、来源清单

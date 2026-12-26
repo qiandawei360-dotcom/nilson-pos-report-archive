@@ -1,14 +1,44 @@
-# 三期梳理 PDF 成果（可分别展示 / 可合并展示）
+# 成果说明
+
+## 一、2027 年需求排名（主交付，2026-12-26）
+
+由 `tools/build_demand_rankings.py` 从 `data/pos_2027_demand_model.json` 与 `data/worldbank_2024_gdp_pop.json` 生成，并由 `tools/verify_demand_model.py` 独立复算校验（44 项）。
+
+| 文件 | 内容 |
+|---|---|
+| `2027年全球POS三类产品需求TOP20_国家排名.xlsx` | 主交付 Excel，含两个 sheet：`TOP20 需求国家／地区`、`TOP10 重点攻坚国家`；含需求列、产品归属、数据来源、说明区与 TOP10 堆叠柱状图 |
+| `2027年全球POS三类产品需求TOP20_方法与来源.md` | 口径与数据等级、模型公式、TOP20 / TOP10 结果表、2027 全球预测口径对照、攻坚建议（定性）、覆盖校验、局限与待补、S1–S41 来源清单 |
+
+**工作表名说明**：需求原名「TOP20 需求国家/地区」含半角 `/`，Excel 不允许工作表名含半角 `/`，故第一个 sheet 实际命名为「TOP20 需求国家／地区」（全角斜杠）；第二个 sheet 为「TOP10 重点攻坚国家」。
+
+**排名口径**：按 2027 年三类产品（智能 POS 机、行业 POS 机、支付音箱）合计需求测算台数降序；市场规模与 CAGR 仅作辅助列，不参与排名。剔除北美（美国、加拿大）与欧洲（含俄罗斯、土耳其）后取前 10 名为重点攻坚国家。
+
+**关键限制**：
+
+- Nilson 公开文只披露六大区域，不披露国别表；所有国别台数均为本机构测算 ③，不是 Nilson 原文。
+- 第三方 CAGR / 市场规模多为价值口径且产品范围不一，本表用于台数外推时假设 ASP 不变，仅作方向性排序参考。
+- 46 国中 27 国无经核实第三方国别市场规模，Excel 与方法文档标「待补」，未用区域均值/中位值回填。
+- 支付音箱按 Nilson 4 家报告厂商口径（2025 年 4.409M 台，97.67% 销往 APAC），与第三方全市场价值口径不可直接比较。
+- 土耳其跨欧亚：主口径按欧洲剔除；若按中东非洲口径复算约 4.56M 台、将替换 TOP10 原第 10 位（南非）。IndexBox 土耳其来源内部 CAGR 口径冲突详见方法文档与 `sources/gap_register.md`。
+
+重新生成与校验：
+
+```bash
+python3 tools/build_demand_rankings.py
+python3 tools/verify_demand_model.py
+```
+
+## 二、Nilson Report 2024–2026 三期梳理 PDF
 
 由 `tools/build_pdf_reports.py` 从 `data/nilson_pos_2024_2026.json` 生成。
 
-## 合并版（一份）
+### 合并版（一份）
 
 | 文件 | 内容 | 页数 |
 |---|---|---|
 | `尼尔森报告_2024-2026三期总览_POS终端出货量.pdf` | 总览（三期核心数据对比 + 三年变化要点 + 目录）+ 2024 / 2025 / 2026 三期全文 | 11 |
 
-## 分期版（可单独打开 / 发送 / 打印）
+### 分期版（可单独打开 / 发送 / 打印）
 
 | 文件 | 版次 | 载数据年 | 主文 / Part 2 期号 | 页数 |
 |---|---|---|---|---|
@@ -24,18 +54,14 @@
 python3 tools/build_pdf_reports.py
 ```
 
-## 2027 年全球 POS 需求国家/地区排名（TOP20 / TOP10）
+### GitHub 分发说明（xlsx 为 base64 伴生文件）
 
-| 文件 | 内容 |
-|---|---|
-| `2027年全球POS三类产品需求TOP20_国家排名.xlsx` | 两个工作表：「全球TOP20需求国家或地区」「TOP10重点攻坚国家或地区」；含区域、需求产品归属（可多选）、需求规模或预测依据、数据来源/报告名称、备注与口径风险 |
-| `2027年全球POS三类产品需求TOP20_方法与来源.md` | 模型公式、国别分配规则、剔除规则、2027 全球与区域口径对照、局限与 41 条来源链接 |
-
-由 `tools/build_demand_rankings.py` 生成，`tools/verify_demand_model.py` 做独立复算校验（44 项断言）。
-
-重新生成：
+GitHub 连接器只支持写入文本内容，`2027年全球POS三类产品需求TOP20_国家排名.xlsx` 在仓库中以
+`2027年全球POS三类产品需求TOP20_国家排名.xlsx.base64` 存放（base64 文本，可无损还原）。还原命令：
 
 ```bash
-python3 tools/build_demand_rankings.py
-python3 tools/verify_demand_model.py
+base64 -d "2027年全球POS三类产品需求TOP20_国家排名.xlsx.base64" > "2027年全球POS三类产品需求TOP20_国家排名.xlsx"
 ```
+
+还原后用 `python3 -c "import openpyxl;print(openpyxl.load_workbook('2027年全球POS三类产品需求TOP20_国家排名.xlsx').sheetnames)"`
+校验可正常打开（应输出两个工作表名）。

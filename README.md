@@ -117,7 +117,7 @@
 
 | 交付物 | 路径 | 说明 |
 |---|---|---|
-| Excel 主交付 | `reports/2027年全球POS三类产品需求TOP20_国家排名.xlsx` | 两个工作表：「全球TOP20需求国家或地区」「TOP10重点攻坚国家或地区」 |
+| Excel 主交付 | `reports/2027年全球POS三类产品需求TOP20_国家排名.xlsx` | 两个工作表：「TOP20 需求国家／地区」（全角斜杠，Excel 不允许半角 `/`）、「TOP10 重点攻坚国家」 |
 | 方法与来源 | `reports/2027年全球POS三类产品需求TOP20_方法与来源.md` | 模型、公式、假设、口径差异、41 条来源链接 |
 | 模型数据 | `data/pos_2027_demand_model.json` | 46 国逐条字段（含口径标签、来源、敏感性） |
 | 权重输入 | `data/worldbank_2024_gdp_pop.json` | World Bank 2024 GDP / 人口（国别分配权重） |
@@ -139,6 +139,8 @@
 - 第三方 2027 预测多为**价值口径**（可能含硬件、软件、服务），仅用于台数外推与规模参考，不参与排名。
 - 土耳其区域归属为口径敏感项：主口径归欧洲并剔除（2027 测算约 1.26M 台）；若改按中东非洲口径复算约 4.56M 台，
   将列非剔除国家第 5 位并替换 TOP10 第 10 位（南非）—— 差异来自区域归属口径而非数据本身。
+- 土耳其 CAGR 来源冲突：IndexBox 本页称 2025 存量约 420–480 万台、2026–2035 销量 CAGR 4–6%（取 5.0%），同站另一 POS systems 页称 2026 存量 150–200 万台、价值 CAGR 8–10% / 销量 6–8%；本表取保守值并列为敏感性项。
+- Excel 工作表名限制：需求原名「TOP20 需求国家/地区」含半角 `/`，Excel 不允许工作表名含半角 `/`，故实际命名为「TOP20 需求国家／地区」（全角 `／`）；第二个 sheet 为「TOP10 重点攻坚国家」。
 
 > **大文件说明**：`raw/pdf/`（三期 6 期完整刊物 PDF，约 58 MB）与 `reports/*.pdf`（梳理成果 PDF，约 5.8 MB）
 > 为本地归档体积较大，未随本 GitHub 仓库分发；仓库内保留全部结构化数据、正文纯文本与可复现脚本。
@@ -152,19 +154,19 @@ nilson-report-archive/
 ├── data/
 │   ├── nilson_pos_2024_2026.json      条目化数据集（meta / editions / entries / conflicts / coverage）
 │   ├── pos_articles_index.json        出版方文章清单（历年在库 POS 相关文章索引）
-│   ├── pos_2027_demand_model.json     2027 国别需求模型（46 国全字段）
-│   └── worldbank_2024_gdp_pop.json    World Bank 2024 GDP / 人口（分配权重输入）
+│   ├── worldbank_2024_gdp_pop.json    46 国 2024 GDP/人口（World Bank API，2026-12-26 取数）
+│   └── pos_2027_demand_model.json     2027 三类产品需求国别模型完整输出（单位：台 / 十亿美元）
 ├── reports/
+│   ├── 2027年全球POS三类产品需求TOP20_国家排名.xlsx  主交付：两个 sheet（TOP20 需求国家／地区、TOP10 重点攻坚国家）
+│   ├── 2027年全球POS三类产品需求TOP20_方法与来源.md  口径、公式、结果表、全球对照、局限与来源
 │   ├── 尼尔森报告_2024-2026三期总览_POS终端出货量.pdf  合并版：总览 + 三期全文（11 页）
 │   ├── 尼尔森报告_2024版_POS终端出货量.pdf   2024 版梳理成果（可单独展示）
 │   ├── 尼尔森报告_2025版_POS终端出货量.pdf   2025 版梳理成果（可单独展示）
 │   ├── 尼尔森报告_2026版_POS终端出货量.pdf   2026 版梳理成果（可单独展示）
-│   ├── README.md                       PDF 成果说明
-│   ├── 2027年全球POS三类产品需求TOP20_国家排名.xlsx  TOP20 / TOP10 两表主交付
-│   └── 2027年全球POS三类产品需求TOP20_方法与来源.md  2027 排名方法与来源全文
+│   └── README.md                       PDF 与 2027 需求排名成果说明
 ├── sources/
-│   ├── source_list.md                 来源清单：逐条 source_url、来源类型、分级、获取方式
-│   └── gap_register.md                缺口登记：待补/待确认逐条写清缺什么、卡在哪、补齐后怎么做
+│   ├── source_list.md                 来源清单：Nilson 条目来源 + 2027 模型 S7–S41 第三方来源与访问状态
+│   └── gap_register.md                缺口登记：Nilson 条目缺口 + 2027 模型缺口 D1–D10
 ├── raw/
 │   ├── nr_article_<id>.json           出版方官网 API 原始响应（6 篇）
 │   ├── <id>_<slug>.txt                出版方正文纯文本存档（6 篇）
@@ -173,22 +175,24 @@ nilson-report-archive/
     ├── build_dataset.py               数据集生成脚本（改数据请改这里）
     ├── build_index.py                 离线页生成脚本
     ├── build_pdf_reports.py           三期梳理 PDF 生成脚本（每期一份）
-    ├── build_demand_rankings.py       2027 TOP20/TOP10 排名生成脚本
-    └── verify_demand_model.py         2027 排名独立复算校验脚本
+    ├── build_demand_rankings.py       2027 需求模型 + Excel + 方法文档生成脚本
+    └── verify_demand_model.py         2027 模型独立复算校验（含 Excel 一致性，44 项）
 ```
 
 ## 7. 复现与更新
 
 ```bash
-python3 tools/build_dataset.py    # 重建 data/nilson_pos_2024_2026.json + .csv
-python3 tools/build_index.py      # 重建 index.html（自动 gzip+base64 内嵌数据，mtime 固定 0 可复现）
-python3 tools/build_pdf_reports.py # 重建 reports/ 下三期 PDF（每期一份，可分别展示）
-python3 tools/build_sources.py    # 重建 sources/source_list.md
-python3 tools/build_gaps.py       # 重建 sources/gap_register.md
-python3 tools/build_demand_rankings.py  # 重建 2027 排名 JSON + Excel + 方法说明 MD
-python3 tools/verify_demand_model.py    # 2027 排名独立复算校验（44 项断言）
-node    tools/verify_page.js      # 离线页渲染验收（16 项检查）
+python3 tools/build_dataset.py      # 重建 data/nilson_pos_2024_2026.json + .csv
+python3 tools/build_index.py        # 重建 index.html（自动 gzip+base64 内嵌数据，mtime 固定 0 可复现）
+python3 tools/build_pdf_reports.py  # 重建 reports/ 下三期 PDF（每期一份，可分别展示）
+python3 tools/build_demand_rankings.py # 重建 2027 排名 JSON + Excel + 方法说明 MD
+python3 tools/verify_demand_model.py  # 2027 排名独立复算校验（44 项断言）
+python3 tools/build_sources.py      # 重建 sources/source_list.md（含 2027 模型 S7–S41）
+python3 tools/build_gaps.py         # 重建 sources/gap_register.md（含 2027 模型缺口 D1–D10）
+node    tools/verify_page.js        # 离线页渲染验收（16 项检查）
 ```
+
+> 注意：`build_sources.py` 会导入 `build_demand_rankings.py` 的 `SOURCES`，`build_gaps.py` 会读取 `data/pos_2027_demand_model.json`；请先运行 `build_demand_rankings.py`，再重建来源与缺口清单。重建 `data/nilson_pos_2024_2026.json` 不会覆盖 2027 模型文件。
 
 抓取出版方原文（无需 API Key，官网公开 REST）：
 
