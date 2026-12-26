@@ -13,6 +13,24 @@
 正文与完整排名表位于付费墙内（各期 Issue 号见下表）。本库只收录**出版方官网免费公开的文章正文**，
 每条都标注口径等级与可追溯链接，不做无法验证的补写。
 
+## 2027 年需求排名专项成果（2026-12-26 新增）
+
+基于 Nilson 2026 版（2025 数据年）区域控制数与第三方专业机构 2026–2031 预测，新增 2027 年全球智能 POS 机 / 行业 POS 机 / 支付音箱三类产品需求排名：
+
+- **主交付 Excel**：`reports/2027年全球POS三类产品需求TOP20_国家排名.xlsx`
+  - Sheet 1：`TOP20 需求国家／地区`（**全角斜杠 `／`**；Excel 工作表名不允许半角 `/`，对应需求原名「TOP20 需求国家/地区」）
+  - Sheet 2：`TOP10 重点攻坚国家`（剔除北美、欧洲）
+- **方法与来源**：`reports/2027年全球POS三类产品需求TOP20_方法与来源.md`
+- **模型输出**：`data/pos_2027_demand_model.json`；宏观输入：`data/worldbank_2024_gdp_pop.json`（46 国 2024 GDP/人口）
+- **脚本**：`tools/build_demand_rankings.py`（生成模型与交付物）、`tools/verify_demand_model.py`（独立复算校验 44 项）
+
+排名口径：按 **2027 年三类合计需求测算台数**降序；市场规模与 CAGR 仅作辅助列，不参与排名。智能 POS = Nilson PCI Android 终端；行业 POS = 非 Android PCI 终端 + ECR/EPOS；支付音箱 = Nilson 非 PCI payment soundbox（4 家报告厂商口径）。国别数字全部为本机构 ③ 测算，不是 Nilson 原文国别数据。
+
+- **2027 年 TOP20（万台）**：中国 3,247.3、印度 1,382.9、巴西 921.7、美国 732.5、墨西哥 714.7、日本 454.7、印度尼西亚 432.5、尼日利亚 406.3、沙特阿拉伯 391.1、埃及 321.9、南非 298.0、德国 270.8、阿根廷 243.4、英国 219.6、韩国 216.4、俄罗斯 214.8、法国 197.8、哥伦比亚 197.4、澳大利亚 171.4、阿联酋 165.7。
+- **剔除北美、欧洲后的 TOP10 重点攻坚国家**：中国、印度、巴西、墨西哥、日本、印度尼西亚、尼日利亚、沙特阿拉伯、埃及、南非。
+- **支付音箱重点市场**：中国（第 1）、印度（第 2）、印度尼西亚（第 3）为「重点」；巴基斯坦、日本、孟加拉国、菲律宾、越南、泰国、韩国（第 4–10）为「关注」。
+- **关键口径限制**：Nilson 公开文仅披露六大区域，不披露国别表；46 国合计覆盖三类产品约 95%（智能 95.39% / 行业 95.16% / 支付音箱 95.02%）；27 国缺少经核实第三方市场规模，Excel 标「待补」，未插值；支付音箱全市场价值口径与 Nilson 4 家厂商口径不可直接比较（本表仅用 Win Market 5.7% 作台数外推参考）；土耳其跨欧亚，主口径按欧洲剔除，若按中东非洲复算约 455.8 万台、列非剔除国第 5 位，将替换原第 10 位南非——该敏感性及 IndexBox 土耳其 CAGR 来源冲突详见方法与来源文档、`sources/gap_register.md`。
+
 ## 1. 三期速览
 
 | | 2024 版 | 2025 版 | 2026 版 |
@@ -92,7 +110,40 @@
 | 中 | 无人值守终端统计口径影响名次（Centerm 2025 年含 620 万台安卓无人值守） | 对标时区分「支付受理终端」与「无人值守/自助设备」 |
 | 低 | 报告名易与 Nielsen / NielsenIQ 混淆 | 首次出现标注英文原名与官网 |
 
-## 5. 目录结构
+## 5. 2027 年全球 POS 需求国家/地区排名（TOP20 / TOP10）
+
+基于《尼尔森报告》2025 数据年区域实际（①）+ 全球专业机构 2027 年预测，测算**智能 POS 机 / 行业 POS 机 / 支付音箱**
+三类产品的全球需求潜力国家排名，并剔除北美、欧洲得到重点攻坚清单。
+
+| 交付物 | 路径 | 说明 |
+|---|---|---|
+| Excel 主交付 | `reports/2027年全球POS三类产品需求TOP20_国家排名.xlsx` | 两个工作表：「全球TOP20需求国家或地区」「TOP10重点攻坚国家或地区」 |
+| 方法与来源 | `reports/2027年全球POS三类产品需求TOP20_方法与来源.md` | 模型、公式、假设、口径差异、41 条来源链接 |
+| 模型数据 | `data/pos_2027_demand_model.json` | 46 国逐条字段（含口径标签、来源、敏感性） |
+| 权重输入 | `data/worldbank_2024_gdp_pop.json` | World Bank 2024 GDP / 人口（国别分配权重） |
+| 生成脚本 | `tools/build_demand_rankings.py` | 重建 JSON / Excel / MD |
+| 校验脚本 | `tools/verify_demand_model.py` | 独立复算校验（44 项断言，控制数 / 分配 / 公式 / 排名 / 两表一致性） |
+
+**结论**
+
+- 全球 TOP20（2027 三类合计需求台数降序）：中国、印度、巴西、美国、墨西哥、日本、印度尼西亚、尼日利亚、
+  沙特阿拉伯、埃及、南非、德国、阿根廷、英国、韩国、俄罗斯、法国、哥伦比亚、澳大利亚、阿联酋。
+- 剔除北美（美国、加拿大）与欧洲（含俄罗斯、土耳其）后的 **TOP10 重点攻坚国家**：中国、印度、巴西、墨西哥、
+  日本、印度尼西亚、尼日利亚、沙特阿拉伯、埃及、南非（候补：阿根廷、韩国、哥伦比亚、澳大利亚、阿联酋）。
+- 支付音箱重点市场（全球前三）：中国、印度、印度尼西亚。
+
+**口径纪律（引用前必读）**
+
+- 区域控制数为 ①（Nilson 原文：2025 数据年 PCI 118.0M 台、Android 70.9M 台、非 PCI 42.6M 台、支付音箱 4.409M 台且 97.67% 销往亚太）；
+  **国别拆分、2027 台数、支付音箱国别分配全部为 ③ 本机构测算**，不是 Nilson 国别数据。
+- 第三方 2027 预测多为**价值口径**（可能含硬件、软件、服务），仅用于台数外推与规模参考，不参与排名。
+- 土耳其区域归属为口径敏感项：主口径归欧洲并剔除（2027 测算约 1.26M 台）；若改按中东非洲口径复算约 4.56M 台，
+  将列非剔除国家第 5 位并替换 TOP10 第 10 位（南非）—— 差异来自区域归属口径而非数据本身。
+
+> **大文件说明**：`raw/pdf/`（三期 6 期完整刊物 PDF，约 58 MB）与 `reports/*.pdf`（梳理成果 PDF，约 5.8 MB）
+> 为本地归档体积较大，未随本 GitHub 仓库分发；仓库内保留全部结构化数据、正文纯文本与可复现脚本。
+
+## 6. 目录结构
 
 ```
 nilson-report-archive/
@@ -100,25 +151,42 @@ nilson-report-archive/
 ├── index.html                         单文件离线检索页（数据 gzip+base64 内嵌，下载即用、断网可开）
 ├── data/
 │   ├── nilson_pos_2024_2026.json      条目化数据集（meta / editions / entries / conflicts / coverage）
-│   └── pos_articles_index.json        出版方文章清单（历年在库 POS 相关文章索引）
+│   ├── pos_articles_index.json        出版方文章清单（历年在库 POS 相关文章索引）
+│   ├── pos_2027_demand_model.json     2027 国别需求模型（46 国全字段）
+│   └── worldbank_2024_gdp_pop.json    World Bank 2024 GDP / 人口（分配权重输入）
+├── reports/
+│   ├── 尼尔森报告_2024-2026三期总览_POS终端出货量.pdf  合并版：总览 + 三期全文（11 页）
+│   ├── 尼尔森报告_2024版_POS终端出货量.pdf   2024 版梳理成果（可单独展示）
+│   ├── 尼尔森报告_2025版_POS终端出货量.pdf   2025 版梳理成果（可单独展示）
+│   ├── 尼尔森报告_2026版_POS终端出货量.pdf   2026 版梳理成果（可单独展示）
+│   ├── README.md                       PDF 成果说明
+│   ├── 2027年全球POS三类产品需求TOP20_国家排名.xlsx  TOP20 / TOP10 两表主交付
+│   └── 2027年全球POS三类产品需求TOP20_方法与来源.md  2027 排名方法与来源全文
 ├── sources/
 │   ├── source_list.md                 来源清单：逐条 source_url、来源类型、分级、获取方式
 │   └── gap_register.md                缺口登记：待补/待确认逐条写清缺什么、卡在哪、补齐后怎么做
 ├── raw/
 │   ├── nr_article_<id>.json           出版方官网 API 原始响应（6 篇）
-│   └── <id>_<slug>.txt                出版方正文纯文本存档（6 篇）
+│   ├── <id>_<slug>.txt                出版方正文纯文本存档（6 篇）
+│   └── pdf/                           2024–2026 三期 6 期完整刊物 PDF + MANIFEST.md（期号/日期/页数/SHA-256）
 └── tools/
     ├── build_dataset.py               数据集生成脚本（改数据请改这里）
-    └── build_index.py                 离线页生成脚本
+    ├── build_index.py                 离线页生成脚本
+    ├── build_pdf_reports.py           三期梳理 PDF 生成脚本（每期一份）
+    ├── build_demand_rankings.py       2027 TOP20/TOP10 排名生成脚本
+    └── verify_demand_model.py         2027 排名独立复算校验脚本
 ```
 
-## 6. 复现与更新
+## 7. 复现与更新
 
 ```bash
 python3 tools/build_dataset.py    # 重建 data/nilson_pos_2024_2026.json + .csv
 python3 tools/build_index.py      # 重建 index.html（自动 gzip+base64 内嵌数据，mtime 固定 0 可复现）
+python3 tools/build_pdf_reports.py # 重建 reports/ 下三期 PDF（每期一份，可分别展示）
 python3 tools/build_sources.py    # 重建 sources/source_list.md
 python3 tools/build_gaps.py       # 重建 sources/gap_register.md
+python3 tools/build_demand_rankings.py  # 重建 2027 排名 JSON + Excel + 方法说明 MD
+python3 tools/verify_demand_model.py    # 2027 排名独立复算校验（44 项断言）
 node    tools/verify_page.js      # 离线页渲染验收（16 项检查）
 ```
 
@@ -138,7 +206,7 @@ curl -sS "https://nilsonreport.com/wp-json/wp/v2/articles?search=POS&per_page=10
 `tools/build_dataset.py` 中的条目为**人工转录**，新增数据请在该脚本内按同一 schema 追加，
 不要直接改生成的 JSON，否则下次重跑会被覆盖。
 
-## 7. 缺口登记（保持待补）
+## 8. 缺口登记（保持待补）
 
 用户已确认**无订阅原件**，以下缺口按现状保持「待补 / 待确认」，**不做推测性回填**：
 
@@ -149,9 +217,9 @@ curl -sS "https://nilsonreport.com/wp-json/wp/v2/articles?search=POS&per_page=10
 | 厂商中文译名待补 | 9 个主体 / 10 条目 | Centerm、Datecs、Dspread、Landi、MoreFun、New POS Technology、Topwise、Vanstone、Wuhan Tianyu |
 | 原文存疑 | 1 处 | `2025-rank-1` 中东非洲段数值疑为出版方复制错误，对外不引用该段 |
 
-逐条的「缺什么 / 卡在哪 / 补齐后动作」见 **`sources/gap_register.md`**（由 `tools/build_gaps.py` 从数据集实时生成，不手工维护）。
+逐条的「缺什么 / 卡在哪 / 补齐后动作」见 **`sources/gap_register.md`**（由 `tools/build_gaps.py` 从数据集与 2027 模型实时生成，不手工维护）。2027 需求模型新增缺口 D1–D10：Nilson 国别明细/品类结构缺失、支付音箱国别与全市场口径冲突、27 国市场规模待补、24 国 CAGR 用区域兜底、土耳其来源口径冲突及区域归属敏感性、非 Android 区域加总差异 88,292 台、支付音箱历史口径不连续等。
 
-## 8. 对外引用须知
+## 9. 对外引用须知
 
 - 出稿前逐条核对 `status`：标「待补」「待确认」的条目不得直接进对外材料。
 - 引用数字时同时带：**口径（台数/收入）· 数据年 · 来源等级**。例：
