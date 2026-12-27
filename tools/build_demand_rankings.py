@@ -174,6 +174,54 @@ VALUE_2025 = {
 }
 
 # ---------------------------------------------------------------------------
+# 4b. 事件驱动需求叠加（④）：一次性大事件带来的非周期性增量
+#     与常态 CAGR 外推分开记账：③ 基线 + ④ 事件增量 = 本表 2027 需求
+#     phasing 决定这笔增量落在 2027 的比例，其余年份在 2028-2029 释放
+# ---------------------------------------------------------------------------
+EVENT_PHASING = {
+    "even":  {"2027": 1 / 3, "2028": 1 / 3, "2029": 1 / 3},   # 三年均摊（默认）
+    "front": {"2027": 1.0, "2028": 0.0, "2029": 0.0},          # 全部前置到 2027
+    "back":  {"2027": 1 / 6, "2028": 1 / 3, "2029": 1 / 2},   # 前低后高
+}
+
+EVENT_OVERLAY = {
+    "MAR": {
+        "total_units": 3_500_000,
+        "window": "2027-2029",
+        "phasing": "even",
+        "split": {"智能 POS 机": 0.70, "行业 POS 机": 0.28, "支付音箱": 0.02},
+        "grade": "④ 事件驱动增量（用户提供情报，量级口径待确认）",
+        "source": "用户提供的市场情报（2026-12-26）：摩洛哥因承办 2030 世界杯，未来约 3 年需更换或新配置 350 万台以上 POS",
+        "note": "公开侧佐证：Visa「Stay Cashless」2026-02 与旅游部、Attijariwafa 签署，含旅游业 SMEs 终端部署行动计划，"
+                "Visa 明确将加速旅游区与大型赛事相关高流量商圈的商户设备配置；2030 世界杯相关基建投资约 1900 亿迪拉姆；"
+                "MENA 对标口径下摩洛哥应达 90-100 万台电子支付终端，而 Bank Al-Maghrib 口径 2025-2026 年实际部署不足 9-12 万台。"
+                "口径冲突：350 万台相当于全国存量（约 9-12 万台）的 30 倍以上，也高于摩洛哥约 250 万家小微企业数，"
+                "作为硬 POS 台数不合常理，更可能是「受理点/商户触点」或含 SoftPOS/移动终端的口径，须与信息源复核。",
+    },
+}
+
+
+def event_scenarios(rows, iso3):
+    """计算叠加国家在三种节奏下的 2027 名次（全球 / 剔除北美欧洲后），用于敏感性说明。"""
+    ev = EVENT_OVERLAY[iso3]
+    others_all = [x["total27"] for x in rows if x["iso3"] != iso3]
+    others_elig = [x["total27"] for x in rows
+                   if x["iso3"] != iso3 and x["region"] not in ("US", "CA", "EU")]
+    base = next(x for x in rows if x["iso3"] == iso3)
+    out = []
+    for name, ph in EVENT_PHASING.items():
+        inc27 = ev["total_units"] * ph["2027"]
+        # base["total27"] 已含当前节奏的增量，先还原为纯基线再叠加本情景
+        baseline = base["total27"] - base.get("event_units_2027", 0)
+        new27 = baseline + inc27
+        rank_all = sorted(others_all + [new27], reverse=True).index(new27) + 1
+        rank_elig = sorted(others_elig + [new27], reverse=True).index(new27) + 1
+        out.append({"phasing": name, "inc27": inc27, "total27": new27,
+                    "rank_all": rank_all, "rank_elig": rank_elig})
+    return out
+
+
+# ---------------------------------------------------------------------------
 # 5. 来源清单
 # ---------------------------------------------------------------------------
 SOURCES = [
@@ -300,6 +348,27 @@ SOURCES = [
     {"id": "S41", "name": "中磁 SZZCS《2027 Global POS Market Forecast》（引用 Grand View Research / Mordor 口径）",
      "url": "https://www.szzcs.com/blog/global-pos-market-forecast-2027.html",
      "use": "全球 POS 终端市场 2027 约 USD 142–144B（Grand View 2026 133.3B + 7.8%；Mordor 2026 130.61B + 8.58% 复算）；第三方聚合页，分级 C，仅作背景，不参与排名"},
+    {"id": "S42", "name": "Morocco World News（2026-02，转 Bank Al-Maghrib）Stay Cashless 启动",
+     "url": "https://www.moroccoworldnews.com?p=279409/",
+     "use": "摩洛哥官方存量：全国仅 94,387 台 POS 终端，集中在卡萨布兰卡、拉巴特、马拉喀什；旅游部与 Attijariwafa、Visa 签署「Stay Cashless」，行动计划含旅游业 SMEs 终端部署"},
+    {"id": "S43", "name": "HESPRESS（2025）Morocco small businesses prefer digital payments",
+     "url": "https://en.hespress.com/125344-125344.html",
+     "use": "摩洛哥约 250 万家小微企业对应约 8 万台支付终端；现金仍占约 63% 商业交易；2030 世界杯与高铁/场馆配套进度"},
+    {"id": "S44", "name": "TKpay（2026）Digitizing Moroccan Commerce",
+     "url": "https://tkpay.ma/en/about",
+     "use": "MENA 对标口径：摩洛哥应拥有 90-100 万台电子支付终端，2025 年实际部署不足 9 万台；SWAM 全国即时支付交换系统"},
+    {"id": "S45", "name": "7News Morocco（2026-02）Visa expands digital payments in Morocco",
+     "url": "https://en.7news.ma/visa-expands-digital-payments-in-morocco-to-cope-with-millions-of-expected-tourists",
+     "use": "Visa「Stay Cashless」将加速旅游区与大型赛事相关高流量商圈的商户设备配置，为 2030 世界杯数年百万游客做准备；2025 年接待 1,980 万游客"},
+    {"id": "S46", "name": "Nouvelles Maroc（2026，转 Bank Al-Maghrib 支付系统年报）",
+     "url": "https://nouvelles.ma/en/article/digitale-betalingen-stijgen-sterk-in-marokko-maar-contant-geld-behoudt-ijzeren-greep-op-consumentengewoonten",
+     "use": "2025 年 POS 刷卡 1.845 亿笔（+20%）、POS 交易额约 590 亿迪拉姆；卡类交易约三分之二仍为 ATM 取现；2025 年装机终端数同比下降 14% 而交易笔数上升 20%"},
+    {"id": "S47", "name": "Bird & Bird（2025）Maroc : préparatifs de la Coupe du Monde 2030",
+     "url": "https://twobirds.com/fr/insights/2025/global/maroc-preparatifs-de-la-coupe-du-monde-2030",
+     "use": "2030 世界杯相关投资需求超 500 亿迪拉姆（体育、交通、酒店、城市化）；至 2030 年新增 150 余家酒店；铁路公开招标 168 列列车"},
+    {"id": "S48", "name": "中国驻摩洛哥王国大使馆经济商务处（2026-04，转 IMF 专题报告）",
+     "url": "https://ma.mofcom.gov.cn/jmxw/art/2026/art_4560e81eea234fca85dff2d176b281e9.html",
+     "use": "摩洛哥 2024-2030 基建投资约相当于 2024 年 GDP 的 11.9%（铁路 6.0%、机场 2.4%、场馆 2.2%）；预计 2030 年实际 GDP 较无投资情景高约 2%"},
 ]
 
 # ---------------------------------------------------------------------------
@@ -437,6 +506,16 @@ def compute_model():
             total27 = smart27 + ind27 + sound27
             val27 = val25 * (1 + g) ** 2 if val25 is not None else None
 
+            # ④ 事件驱动需求叠加：一次性大事件带来的非周期性增量（不来自常态 CAGR 外推）
+            ev = EVENT_OVERLAY.get(c)
+            event_units = 0
+            if ev:
+                event_units = ev["total_units"] * EVENT_PHASING[ev["phasing"]]["2027"]
+                smart27 += event_units * ev["split"]["智能 POS 机"]
+                ind27 += event_units * ev["split"]["行业 POS 机"]
+                sound27 += event_units * ev["split"]["支付音箱"]
+                total27 = smart27 + ind27 + sound27
+
             # 主/次品类：按 2027 台数排序；支付音箱在 APAC 重点市场另行标注
             cats = [("智能 POS 机", smart27), ("行业 POS 机", ind27), ("支付音箱", sound27)]
             cats.sort(key=lambda t: t[1], reverse=True)
@@ -465,6 +544,13 @@ def compute_model():
                 "val_basis": val_basis, "val_src": val_src,
                 "val_actual": val_basis == "actual",
                 "primary": primary, "secondary": secondary,
+                "event_units_2027": event_units,
+                "event_total_units": (ev["total_units"] if ev else 0),
+                "event_window": (ev["window"] if ev else None),
+                "event_phasing": (ev["phasing"] if ev else None),
+                "event_grade": (ev["grade"] if ev else None),
+                "event_source": (ev["source"] if ev else None),
+                "event_note": (ev["note"] if ev else None),
             })
 
     # 6.3 支付音箱全球排名
@@ -542,6 +628,16 @@ def compute_model():
     coverage["turkey_mea_total27"] = tur["MEA"]["total27"]
     coverage["turkey_mea_rank_among_eligible"] = tur["MEA"]["rank_among_eligible"]
     coverage["turkey_mea_displaces"] = tur["MEA"]["displaces"]
+
+    # 6.7c 事件驱动叠加（④）
+    if EVENT_OVERLAY:
+        iso_ev = list(EVENT_OVERLAY.keys())[0]
+        ev_row = next(x for x in rows if x["iso3"] == iso_ev)
+        coverage["event_country"] = ev_row["country"]
+        coverage["event_total_units"] = EVENT_OVERLAY[iso_ev]["total_units"]
+        coverage["event_units_2027"] = ev_row["event_units_2027"]
+        coverage["event_base_2027"] = ev_row["total27"] - ev_row["event_units_2027"]
+        coverage["event_scenarios"] = event_scenarios(rows, iso_ev)
 
     meta = {
         "title": "2027 年全球智能 POS 机 / 行业 POS 机 / 支付音箱需求 TOP20 国家/地区",
@@ -782,7 +878,9 @@ def build_excel(model):
             x["attribution"],
             x["top10_status"],
             summary,
-            f"{x['cagr_src']} · {x['cagr_note']}；基期：Nilson 2025 {x['region_zh']}实际（Issue 1319/1320）",
+            f"{x['cagr_src']} · {x['cagr_note']}；基期：Nilson 2025 {x['region_zh']}实际（Issue 1319/1320）"
+            + (f"；④ 事件增量来源：用户市场情报（2026-12-26）＋公开佐证 S42/S44/S45/S47/S48"
+               if x.get("event_units_2027") else ""),
             "",
         ]
         # 备注生成
@@ -807,6 +905,13 @@ def build_excel(model):
             notes.append(f"支付音箱全球第 {x['sound_rank']}（Nilson 口径仅 4 家厂商）")
         if x["region"] == "APAC":
             notes.append("品类结构按 Nilson APAC 区域 Android/非 Android 比例拆分")
+        if x["event_units_2027"]:
+            notes.append(
+                f"④ 含事件驱动增量 {x['event_units_2027'] / 10000:.1f} 万台"
+                f"（{x['event_window']} 累计 {x['event_total_units'] / 10000:.0f} 万台按当前节奏计入 2027）；"
+                "口径待确认，见说明区「事件驱动需求叠加」"
+            )
+            notes.append("③ 基线与官方存量存在约 10 倍差异，该行绝对量低置信，仅作机会提示")
         if not notes:
             notes.append("国别拆分为③测算，非 Nilson 原文")
         values[-1] = "；".join(notes)
@@ -873,9 +978,36 @@ def build_excel(model):
     ref_lines.append("· 说明：以上为全球/区域层面的第三方 2027 预测，数值彼此差异很大（支付音箱 2027 从 12.3 亿美元到 35.5 亿美元），原因是产品定义与「全市场 vs 4 家厂商」统计范围不同；本表国别排序一律以 Nilson 台数口径为准，价值口径仅作背景，不参与排名。")
     r = add_note_block(ws, r, ncols, "2027 年全球与区域预测口径对照（第三方，仅作背景，不参与国别排名）", ref_lines, fill_color="FFF2CC")
 
+    # ---- 事件驱动需求叠加（④）说明区 ----
+    if EVENT_OVERLAY:
+        iso_ev = list(EVENT_OVERLAY.keys())[0]
+        ev = EVENT_OVERLAY[iso_ev]
+        ev_row = next(x for x in model["rows"] if x["iso3"] == iso_ev)
+        ev_lines = [
+            f"1. 事件：{ev['source']}。本表把这类非周期性增量单列为 ④ 事件驱动需求，与 ③ 常态 CAGR 外推分开记账；"
+            f"当前计入 {ev['window']} 累计 {ev['total_units'] / 10000:.0f} 万台，落在 2027 的部分为 {ev_row['event_units_2027'] / 10000:.1f} 万台"
+            f"（节奏：{ev['phasing']}），2027 合计因此为 {ev_row['total27'] / 10000:.1f} 万台。",
+            f"2. 公开侧佐证（方向成立）：{ev['note']}",
+            "3. 口径冲突（必须与信息源复核）：官方存量与本次情报量级相差一个数量级以上，"
+            "在确认「350 万」究竟指硬 POS 台数、受理点/商户触点、还是含 SoftPOS/移动终端之前，该行只作机会提示，不作采购量依据。",
+            "4. 三种节奏敏感性（同一情报、不同落地节奏下的 2027 名次）：",
+        ]
+        for sc in cov.get("event_scenarios", []):
+            tag = {"even": "均摊", "front": "前置", "back": "后置"}[sc["phasing"]]
+            ev_lines.append(
+                f"   · {tag}（2027 计入 {sc['inc27'] / 10000:.1f} 万台）：2027 合计 {sc['total27'] / 10000:.1f} 万台 → "
+                f"全球第 {sc['rank_all']} 位；剔除北美、欧洲后第 {sc['rank_elig']} 位"
+                + ("（进入 TOP10）" if sc["rank_elig"] <= 10 else "（仍在 TOP10 之外）")
+            )
+        ev_lines.append(
+            "5. 结论：三种节奏下该国均进入全球 TOP20；只有「全部前置到 2027」且按台数口径成立时才进入 TOP10。"
+            "是否改用「官方存量锚定法」（以 Bank Al-Maghrib 存量与商户数为底）属口径选择，待用户确认后再切换。"
+        )
+        r = add_note_block(ws, r, ncols, "事件驱动需求叠加（④）：摩洛哥 · 2030 世界杯", ev_lines, fill_color="FBE5D6")
+
     r += 1
     src_lines = [f"{s['id']}｜{s['name']}｜{s['url']}｜用途：{s['use']}" for s in SOURCES]
-    r = add_note_block(ws, r, ncols, "来源清单（完整链接与分级见 sources/source_list.md；以下 S1–S41）", src_lines, fill_color=GREEN)
+    r = add_note_block(ws, r, ncols, f"来源清单（完整链接与分级见 sources/source_list.md；以下 S1–S{len(SOURCES)}）", src_lines, fill_color=GREEN)
 
     # ------------------------------------------------------------------
     # Sheet2
@@ -1060,6 +1192,30 @@ def build_markdown(model):
         f"| {name} | {value} | {basis} | {src} |" for name, value, basis, src in GLOBAL_2027_REF
     )
 
+    # 事件驱动叠加（④）Markdown 段
+    ev_md = "（本轮无事件驱动叠加条目）"
+    if EVENT_OVERLAY:
+        iso_ev = list(EVENT_OVERLAY.keys())[0]
+        ev = EVENT_OVERLAY[iso_ev]
+        ev_row = next(x for x in rows if x["iso3"] == iso_ev)
+        sc_lines = ["| 节奏 | 2027 计入（万台） | 2027 合计（万台） | 全球名次 | 剔除北美欧洲后名次 |",
+                    "|---|---:|---:|---:|---:|"]
+        for sc in cov.get("event_scenarios", []):
+            tag = {"even": "三年均摊", "front": "全部前置到 2027", "back": "前低后高"}[sc["phasing"]]
+            sc_lines.append(
+                f"| {tag} | {sc['inc27'] / 10000:.1f} | {sc['total27'] / 10000:.1f} | "
+                f"第 {sc['rank_all']} 位 | 第 {sc['rank_elig']} 位"
+                + ("（进 TOP10）" if sc["rank_elig"] <= 10 else "（不进 TOP10）") + " |"
+            )
+        ev_md = (
+            f"**{ev_row['country']}**（{ev_row['region_zh']}）：{ev['source']}。\n\n"
+            f"- 基期 ③ 测算 2027：{cov['event_base_2027'] / 10000:.1f} 万台；"
+            f"事件增量 ④ 计入 2027：{cov['event_units_2027'] / 10000:.1f} 万台；"
+            f"合计 {ev_row['total27'] / 10000:.1f} 万台，全球第 {ev_row['rank']} 位。\n"
+            f"- 公开侧佐证：{ev['note']}\n\n"
+            + "\n".join(sc_lines)
+        )
+
     src_lines = []
     for s in SOURCES:
         src_lines.append(f"- **{s['id']}**｜{s['name']}｜<{s['url']}>｜{s['use']}")
@@ -1084,6 +1240,7 @@ def build_markdown(model):
 - **剔除北美、欧洲后的 TOP10 重点攻坚国家**：{'、'.join(x['country'] for x in top10)}。
 - **支付音箱重点市场**：中国（全球第 1）、印度（第 2）、印度尼西亚（第 3）；巴基斯坦、日本、孟加拉国、菲律宾、越南、泰国、韩国（全球第 4–10）为「关注」市场。
 - **产品归属**：APAC 国家以「行业 POS 机（主）/ 智能 POS 机（次）」为主；LAC、MEA、欧洲、北美以「智能 POS 机（主）/ 行业 POS 机（次）」为主。支付音箱在 APAC 重点市场单列为「重点/关注」。
+- **事件驱动（④）**：摩洛哥因承办 2030 世界杯的终端换新/新增部署（3 年 350 万台以上，用户提供情报）单列为 ④ 事件驱动增量；三种节奏下均进入全球 TOP20，仅「全部前置到 2027 + 台数口径成立」才进入 TOP10。量级口径与官方存量存在数量级冲突，复核前只作机会提示。
 
 ## 二、口径与数据等级
 
@@ -1135,6 +1292,18 @@ def build_markdown(model):
   - 加拿大 9.64%（Mordor Canada）
 - 第三方 CAGR 多为**价值口径**；用于台数外推时假设 ASP 不变，即量增速 ≈ 值增速。该假设使 2027 台数只能作为排序与方向判断，不应作为实际销量预测。
 - 支付音箱全球按 Win Market Research 2024–2031 约 5.7% 参考 CAGR 外推（第三方全市场价值口径，与 Nilson 4 家厂商口径不同）。
+
+### 3.5 事件驱动需求叠加（④）
+
+一次性大事件带来的非周期性增量单列为 **④ 事件驱动需求**，与 ③ 常态 CAGR 外推分开记账，
+落在 2027 的部分计入当年需求，其余年份在事件窗口内释放。
+
+{ev_md}
+
+**口径冲突（必须与信息源复核）**：摩洛哥官方存量约 9-12 万台 POS（Bank Al-Maghrib 口径），
+而本次情报为 3 年 350 万台以上，相差一个数量级以上，且高于摩洛哥约 250 万家小微企业数。
+在确认「350 万」指硬 POS 台数、受理点/商户触点、还是含 SoftPOS/移动终端之前，
+该国数值只作机会提示，不作采购量依据。
 
 ### 3.4 排名与剔除规则
 
@@ -1190,6 +1359,8 @@ def build_markdown(model):
 6. **历史口径**：2023、2024 数据年未单列支付音箱；2026 版 Issue 1296 的欧洲/中东非洲段原文存在数值重复疑点，本表仅采用 Issue 1319 / 1320 的 2025 数据年区域值。
 {turkey_md}
 8. **俄罗斯**：按欧洲口径列入全球 TOP20，但受制裁/合规限制，不建议作为重点攻坚；已从 TOP10 剔除。
+9. **低受理密度国家的基线偏差（重要）**：③ 分配法（区域总量 × GDP^0.6×人口^0.4）会显著高估"终端渗透率低"的国家的实际规模。以摩洛哥为例，模型给出 2025 年 110.5 万台，而 Bank Al-Maghrib 口径全国装机仅约 9-12 万台（S42/S43/S44），相差约 10 倍；该方法对尼日利亚、埃及、越南等同属低渗透市场同样存在高估风险。凡有官方存量数据的国家，建议改用「官方存量 + 商户数 + 年替换率」的锚定法，本表暂未切换，仅在备注中标注低置信。
+10. **事件驱动需求（④）尚未纳入常态外推**：一次性大事件（摩洛哥 2030 世界杯、区域展会/奥运、政务电子化集中采购等）产生的增量不会体现在第三方 CAGR 里。本表已建立 ④ 叠加层与三节奏敏感性，但目前仅接入摩洛哥一例，且量级口径待与信息源复核；复核后应把结论写回本表并同步 Excel。
 
 ## 九、来源清单
 

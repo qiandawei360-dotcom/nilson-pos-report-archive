@@ -45,6 +45,11 @@ SOUNDBOX_RESIDUAL_SPLIT = {"LAC": 0.35, "MEA": 0.35, "EU": 0.15, "US": 0.12, "CA
 SOUNDBOX_MATURE_DISCOUNT = {"JPN": 0.3, "KOR": 0.5, "AUS": 0.5, "SGP": 0.5, "HKG": 0.5, "NZL": 0.5}
 # 支付音箱外推 CAGR：WIN Market Research 2024 USD 1,371M → 2031 USD 1,979M，公开口径 CAGR 5.7%
 SOUNDBOX_CAGR = 0.057
+# 事件驱动叠加（④）假设：摩洛哥 350 万台 / 3 年（2027-2029），三年均摊，品类拆分 70/28/2
+EVENT_TOTAL_UNITS = 3_500_000
+EVENT_WINDOW = "2027-2029"
+EVENT_PHASING_2027 = {"even": 1 / 3, "front": 1.0, "back": 1 / 6}
+EVENT_SPLIT = {"智能 POS 机": 0.70, "行业 POS 机": 0.28, "支付音箱": 0.02}
 REGION_COUNTRIES = {
     "APAC": ["CHN", "IND", "JPN", "KOR", "IDN", "AUS", "VNM", "THA", "PHL",
              "MYS", "SGP", "HKG", "NZL", "PAK", "BGD"],
@@ -158,16 +163,30 @@ def main() -> int:
     bad = []
     for r in rows:
         f = (1 + r["cagr"]) ** 2
-        for k25, k27 in (("smart25", "smart27"), ("ind25", "ind27")):
-            if not approx(r[k27], r[k25] * f, 1e-6):
-                bad.append(f"{r['iso3']}.{k27}")
-        if not approx(r["sound27"], r["sound25"] * (1 + SOUNDBOX_CAGR) ** 2, 1e-6):
-            bad.append(f"{r['iso3']}.sound27")
+        base_s = r["smart25"] * f
+        base_i = r["ind25"] * f
+        base_o = r["sound25"] * (1 + SOUNDBOX_CAGR) ** 2
+        ev = r.get("event_units_2027", 0) or 0
+        if not ev:
+            if not approx(r["smart27"], base_s, 1e-6):
+                bad.append(f"{r['iso3']}.smart27")
+            if not approx(r["ind27"], base_i, 1e-6):
+                bad.append(f"{r['iso3']}.ind27")
+            if not approx(r["sound27"], base_o, 1e-6):
+                bad.append(f"{r['iso3']}.sound27")
+        else:
+            # 事件叠加行：基线仍按 CAGR 外推，④ 增量按 70/28/2 拆到三类
+            if not approx(r["smart27"] - base_s, ev * EVENT_SPLIT["智能 POS 机"], 1e-5):
+                bad.append(f"{r['iso3']}.smart27(overlay)")
+            if not approx(r["ind27"] - base_i, ev * EVENT_SPLIT["行业 POS 机"], 1e-5):
+                bad.append(f"{r['iso3']}.ind27(overlay)")
+            if not approx(r["sound27"] - base_o, ev * EVENT_SPLIT["支付音箱"], 1e-5):
+                bad.append(f"{r['iso3']}.sound27(overlay)")
         if not approx(r["total27"], r["smart27"] + r["ind27"] + r["sound27"], 1e-9):
             bad.append(f"{r['iso3']}.total27")
         if r["total25"] <= 0:
             bad.append(f"{r['iso3']}.total25<=0")
-    check("46 国 × 3 品类外推公式全部成立", not bad, ", ".join(bad[:6]))
+    check("46 国 × 3 品类外推公式全部成立（事件叠加行按增量单列）", not bad, ", ".join(bad[:6]))
     check("CAGR 全部落在 0–30% 合理区间", all(0 < r["cagr"] < 0.30 for r in rows))
 
     # ------------------------------------------------------------------
@@ -294,6 +313,55 @@ def main() -> int:
                         continue
                     bad_cells.append(f"{ws.title}!{ws.cell(r, c).coordinate}={v}")
     check("数值列无占位符（仅市场规模列允许「待补」）", not bad_cells, "; ".join(bad_cells[:6]))
+
+    # ------------------------------------------------------------------
+    print("\n[9] 事件驱动需求叠加（④）")
+    ev_rows = [r for r in rows if (r.get("event_units_2027") or 0) > 0]
+    check("存在事件驱动叠加条目", len(ev_rows) >= 1,
+          ", ".join(f"{r['country']}" for r in ev_rows))
+    for r in ev_rows:
+        ev = r["event_units_2027"]
+        base27 = (r["smart25"] * (1 + r["cagr"]) ** 2 + r["ind25"] * (1 + r["cagr"]) ** 2
+                  + r["sound25"] * (1 + SOUNDBOX_CAGR) ** 2)
+        check(f"{r['country']}：④ 增量 = 累计 350 万台 × 均摊 1/3",
+              approx(r.get("event_total_units"), EVENT_TOTAL_UNITS, 1e-9)
+              and approx(ev, EVENT_TOTAL_UNITS * EVENT_PHASING_2027["even"], 1e-9),
+              f"记录 {ev:,.0f} 台")
+        check(f"{r['country']}：事件窗口标注正确", r.get("event_window") == EVENT_WINDOW)
+        check(f"{r['country']}：增量未混入 2025 基期", r["total25"] == r["smart25"] + r["ind25"] + r["sound25"]
+              and r["total27"] - base27 - ev < 1)
+        in_top20 = r["iso3"] in model["top20"]
+        print(f"    · {r['country']} 2027 合计 {r['total27'] / 10000:.1f} 万台，"
+              f"全球第 {r['rank']} 位，{'已进入 TOP20' if in_top20 else '未进 TOP20'}，"
+              f"剔除北美欧洲后第 {[x['iso3'] for x in ordered].index(r['iso3']) + 1} 位（全球序）")
+        check(f"{r['country']}：进入全球 TOP20（事件增量下）", in_top20)
+
+    # 敏感性情景独立复算
+    if ev_rows:
+        r0 = ev_rows[0]
+        others_all = [x["total27"] for x in rows if x["iso3"] != r0["iso3"]]
+        others_elig = [x["total27"] for x in rows
+                       if x["iso3"] != r0["iso3"] and x["region"] not in EXCLUDED_REGIONS]
+        ok_sc = True
+        for name, ph in EVENT_PHASING_2027.items():
+            inc = EVENT_TOTAL_UNITS * ph
+            new27 = r0["total27"] - r0["event_units_2027"] + inc
+            ra = sorted(others_all + [new27], reverse=True).index(new27) + 1
+            re_ = sorted(others_elig + [new27], reverse=True).index(new27) + 1
+            rec = next((x for x in cov.get("event_scenarios", []) if x["phasing"] == name), None)
+            if not rec or not approx(rec["rank_all"], ra) or not approx(rec["rank_elig"], re_):
+                ok_sc = False
+            print(f"    · {name}: 2027 合计 {new27 / 10000:.1f} 万台 → 全球第 {ra} 位、剔除后第 {re_} 位"
+                  + ("（进 TOP10）" if re_ <= 10 else "（不进 TOP10）"))
+        check("三节奏敏感性与模型记录一致", ok_sc)
+
+    # Excel 说明区含事件驱动说明
+    txt1 = "\n".join(str(ws1.cell(r, c).value) for r in range(1, ws1.max_row + 1)
+                      for c in range(1, 4) if ws1.cell(r, c).value)
+    alltxt1 = " ".join(str(ws1.cell(r, c).value) for r in range(1, ws1.max_row + 1)
+                        for c in range(1, ws1.max_column + 1) if ws1.cell(r, c).value)
+    check("Sheet1 说明区含「事件驱动需求叠加（④）」专章", "事件驱动需求叠加" in alltxt1)
+    check("Sheet1 事件行备注标注 ④ 与口径提示", "④" in alltxt1 and "口径待确认" in alltxt1)
 
     # ------------------------------------------------------------------
     print("\n" + "=" * 78)
