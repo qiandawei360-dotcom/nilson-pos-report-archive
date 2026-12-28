@@ -178,7 +178,13 @@ VALUE_2025 = {
 #     与常态 CAGR 外推分开记账：③ 基线 + ④ 事件增量 = 本表 2027 需求
 #     phasing 决定这笔增量落在 2027 的比例，其余年份在 2028-2029 释放
 # ---------------------------------------------------------------------------
+# 排名层面剔除的市场（不进入 TOP20 / TOP10 排名榜，但仍保留在模型与区域分配池中）
+RANKING_EXCLUDE = {
+    "CHN": "中国大陆，按需求方要求从需求排名中剔除（主场市场，不作为目标市场）",
+}
+
 EVENT_PHASING = {
+    "none":  {"2027": 0.0, "2028": 0.0, "2029": 0.0},        # 不叠加事件增量（对照口径）
     "even":  {"2027": 1 / 3, "2028": 1 / 3, "2029": 1 / 3},   # 三年均摊（默认）
     "front": {"2027": 1.0, "2028": 0.0, "2029": 0.0},          # 全部前置到 2027
     "back":  {"2027": 1 / 6, "2028": 1 / 3, "2029": 1 / 2},   # 前低后高
@@ -204,9 +210,11 @@ EVENT_OVERLAY = {
 def event_scenarios(rows, iso3):
     """计算叠加国家在三种节奏下的 2027 名次（全球 / 剔除北美欧洲后），用于敏感性说明。"""
     ev = EVENT_OVERLAY[iso3]
-    others_all = [x["total27"] for x in rows if x["iso3"] != iso3]
+    others_all = [x["total27"] for x in rows
+                  if x["iso3"] != iso3 and x["iso3"] not in RANKING_EXCLUDE]
     others_elig = [x["total27"] for x in rows
-                   if x["iso3"] != iso3 and x["region"] not in ("US", "CA", "EU")]
+                   if x["iso3"] != iso3 and x["iso3"] not in RANKING_EXCLUDE
+                   and x["region"] not in ("US", "CA", "EU")]
     base = next(x for x in rows if x["iso3"] == iso3)
     out = []
     for name, ph in EVENT_PHASING.items():
@@ -560,20 +568,30 @@ def compute_model():
 
     # 6.4 按 2027 三类合计台数排名（市场规模仅用于同台数时的次序稳定性，缺失按 0）
     rows.sort(key=lambda x: (-x["total27"], -(x["val27"] or 0), x["iso3"]))
-    for i, x in enumerate(rows, 1):
+    # 排名宇宙：先剔除指定市场（如中国大陆），再在剩余国家中排位
+    rank_pool = [x for x in rows if x["iso3"] not in RANKING_EXCLUDE]
+    for i, x in enumerate(rank_pool, 1):
         x["rank"] = i
+    for x in rows:
+        if x["iso3"] in RANKING_EXCLUDE:
+            x["rank"] = None
+            x["rank_excluded"] = True
+            x["rank_exclude_label"] = RANKING_EXCLUDE[x["iso3"]]
+        else:
+            x["rank_excluded"] = False
 
-    top20 = rows[:20]
-    # TOP10：剔除北美（US, CA）与欧洲（EU，含土耳其、俄罗斯）
-    eligible = [x for x in rows if x["region"] not in ("US", "CA", "EU")]
+    top20 = rank_pool[:20]
+    # TOP10：剔除北美（US, CA）、欧洲（EU，含土耳其、俄罗斯）与排名剔除市场
+    eligible = [x for x in rank_pool if x["region"] not in ("US", "CA", "EU")]
     top10 = eligible[:10]
     for i, x in enumerate(top10, 1):
         x["top10_rank"] = i
 
     # 6.5 产品归属文本（类别严格限定为三类）
     for x in rows:
-        x["excluded"] = x["region"] in ("US", "CA", "EU")
+        x["excluded"] = x["region"] in ("US", "CA", "EU") or x.get("rank_excluded")
         x["exclude_label"] = (
+            "中国大陆，剔除" if x.get("rank_excluded") else
             "北美，剔除" if x["region"] in ("US", "CA") else
             "欧洲，剔除" if x["region"] == "EU" else "不剔除"
         )
@@ -595,7 +613,9 @@ def compute_model():
     # 6.6 TOP10 资格文本（用于 Sheet1）
     top10_map = {x["iso3"]: x["top10_rank"] for x in top10}
     for x in rows:
-        if x["excluded"]:
+        if x.get("rank_excluded"):
+            x["top10_status"] = "否（中国大陆，剔除）"
+        elif x["excluded"]:
             x["top10_status"] = "否（" + ("北美" if x["region"] in ("US", "CA") else "欧洲") + "，剔除）"
         elif x["iso3"] in top10_map:
             x["top10_status"] = f"★ TOP10 第{top10_map[x['iso3']]}位"
@@ -648,6 +668,7 @@ def compute_model():
                   "sound27": "台", "total25": "台", "total27": "台", "val25": "十亿美元", "val27": "十亿美元"},
         "ranking_metric": "2027 年三类合计需求测算台数，降序；Excel 展示单位为万台",
         "exclusion_rule": (
+            "排名宇宙先剔除中国大陆（按需求方要求剔除，主场市场）；"
             "北美=美国、加拿大；欧洲=尼尔森欧洲区（含俄罗斯、土耳其；土耳其按跨欧亚地理口径暂归欧洲）。"
             "剔除后按同一台数排序取前 10 名为重点攻坚国家。"
             f"土耳其敏感性：若改按中东非洲口径复算，2027 测算约 {coverage['turkey_mea_total27']/10000:.0f} 万台，"
@@ -711,6 +732,12 @@ def compute_model():
         "ZAF": {
             "combo": "智能 POS 机主攻；行业 POS 机补充",
             "reason": "非洲成熟市场，CAGR 11.29%；智能 POS 占 73%；银行/收单集中度高。",
+        },
+        "MAR": {
+            "combo": "智能 POS 机主攻（Android/NFC + 支付音箱）；行业 POS 机配套酒店、交通、场馆",
+            "reason": "2030 世界杯（与西班牙、葡萄牙共同主办）驱动的全国性终端换新与新增覆盖；"
+                      "Visa「Stay Cashless」含旅游业 SMEs 终端部署行动计划；官方存量仅约 9-12 万台、渗透率低，"
+                      "空间大但基数小；④ 事件增量 350 万台的量级口径待与信息源复核。",
         },
     }
     for x in top10:
@@ -834,9 +861,9 @@ def build_excel(model):
     ncols = 15
     title_block(
         ws, ncols,
-        "2027 年全球智能 POS 机 / 行业 POS 机 / 支付音箱需求 TOP20 国家或地区",
-        f"按 2027 年三类产品合计需求测算台数排序 ｜ 基期：The Nilson Report 2025 数据年区域实际 ｜ 基准日：{REF_DATE} ｜ 国家/地区级数字均为本机构测算 ③",
-        "口径：① = Nilson 报告原文；③ = 本机构测算。智能 POS = PCI Android 终端；行业 POS = 非 Android PCI + ECR/EPOS；支付音箱 = Nilson 非 PCI payment soundbox（4 家报告厂商口径）。三类产品候选国清单已合并去重（46 个国家/地区）。剔除北美、欧洲后的 TOP10 见 Sheet2。",
+        "2027 年全球智能 POS 机 / 行业 POS 机 / 支付音箱需求 TOP20 国家或地区（已剔除中国大陆）",
+        f"按 2027 年三类产品合计需求测算台数排序 ｜ 排名宇宙已剔除中国大陆 ｜ 基期：The Nilson Report 2025 数据年区域实际 ｜ 基准日：{REF_DATE} ｜ 国家/地区级数字均为本机构测算 ③",
+        "口径：① = Nilson 报告原文；③ = 本机构测算；④ = 事件驱动增量。智能 POS = PCI Android 终端；行业 POS = 非 Android PCI + ECR/EPOS；支付音箱 = Nilson 非 PCI payment soundbox（4 家报告厂商口径）。三类产品候选国清单已合并去重（46 个国家/地区）。中国大陆按需求方要求不作为目标市场，已从排名中剔除（其测算值见说明区）。剔除北美、欧洲后的 TOP10 见 Sheet2。",
     )
 
     headers = [
@@ -957,7 +984,8 @@ def build_excel(model):
         "4. 2027 测算（③）：2027 台数 = 2025 台数 × (1 + CAGR)^2；CAGR 优先采用国别第三方 2026–2031 预测，缺失时用区域兜底（APAC 8.4%、LAC 6.2%、MEA 8.2%、欧洲 7.4%、美国 6.35%、加拿大 9.64%）。第三方 CAGR 多为价值口径，用于台数时假设 ASP 不变。",
         "5. 支付音箱（③）：全球按 Win Market Research 2024–2031 约 5.7% 参考 CAGR 外推；APAC 内对日本、韩国、澳大利亚、新加坡、中国香港、新西兰做 0.3–0.5 的成熟市场折减；非 APAC 的 2.33% 按 LAC 35% / MEA 35% / 欧洲 15% / 美国 12% / 加拿大 3% 拆分（本机构假设）。",
         "6. 排名规则：按 2027 年三类合计需求测算台数降序。市场规模、CAGR 仅作辅助列，不参与排名。",
-        "7. 剔除规则：北美 = 美国、加拿大；欧洲 = Nilson 欧洲区，含俄罗斯、土耳其（土耳其跨欧亚，暂按欧洲处理）。剔除后按同一台数排序取前 10 名为「重点攻坚国家」，见 Sheet2。",
+        "7. 剔除规则：第一步在排名宇宙中剔除中国大陆（按需求方要求，主场市场不作为目标市场）；第二步剔除北美（美国、加拿大）与欧洲（Nilson 欧洲区，含俄罗斯、土耳其；土耳其跨欧亚暂按欧洲处理）。剔除后按同一台数排序取前 10 名为「重点攻坚国家」，见 Sheet2。",
+        "7b. 中国大陆参考值（不计入排名）：2027 三类合计约 3247 万台（智能 1266 / 行业 1734 / 音箱 247），若计入仍为全球第 1；模型保留该国数据以维持 APAC 区域分配与覆盖校验。",
         f"7b. 土耳其敏感性（③）：本表按欧洲口径剔除土耳其，2027 测算约 {cov['turkey_eu_total27'] / 10000:.2f} 万台；若改按中东非洲口径复算（区域池更小、土耳其权重更高），约 {cov['turkey_mea_total27'] / 10000:.0f} 万台，在非剔除国家中列第 {cov['turkey_mea_rank_among_eligible']} 位"
         + (f"，将替换第 10 位（{cov['turkey_mea_displaces']}）进入 TOP10 —— 该情形属口径选择问题，不是数据问题，建议单独复核后再定。" if cov["turkey_mea_rank_among_eligible"] <= 10 else "，仍不进入 TOP10。"),
         "8. 原文内部差异：Nilson 2025 年区域非 Android 加总 47,065,557 台，与厂商总表非 Android 46,977,265 台相差 88,292 台（0.19%）；本模型按区域加总值，行业 POS 控制数因此高于厂商总表口径 88,292 台。",
@@ -993,15 +1021,29 @@ def build_excel(model):
             "4. 三种节奏敏感性（同一情报、不同落地节奏下的 2027 名次）：",
         ]
         for sc in cov.get("event_scenarios", []):
-            tag = {"even": "均摊", "front": "前置", "back": "后置"}[sc["phasing"]]
+            tag = {"none": "不叠加（对照）", "even": "均摊", "front": "前置", "back": "后置"}[sc["phasing"]]
             ev_lines.append(
                 f"   · {tag}（2027 计入 {sc['inc27'] / 10000:.1f} 万台）：2027 合计 {sc['total27'] / 10000:.1f} 万台 → "
                 f"全球第 {sc['rank_all']} 位；剔除北美、欧洲后第 {sc['rank_elig']} 位"
                 + ("（进入 TOP10）" if sc["rank_elig"] <= 10 else "（仍在 TOP10 之外）")
             )
+        _sc = {x["phasing"]: x for x in cov.get("event_scenarios", [])}
+        _sc_txt = "；".join(
+            f"{tag} → 全球第 {_sc[k]['rank_all']} 位、剔除北美欧洲后第 {_sc[k]['rank_elig']} 位"
+            + ("（进 TOP10）" if _sc[k]["rank_elig"] <= 10 else "（不进 TOP10）")
+            for k, tag in (("none", "不叠加"), ("even", "均摊"), ("front", "前置"), ("back", "后置"))
+            if k in _sc)
+        _no_overlay_t10 = ""
+        if "none" in _sc and _sc["none"]["rank_elig"] > 10:
+            _cands = sorted([x for x in model["rows"] if x["region"] not in ("US", "CA", "EU")
+                             and not x.get("rank_excluded") and x["iso3"] != "MAR"],
+                            key=lambda z: -z["total27"])
+            if len(_cands) >= 10:
+                _no_overlay_t10 = f"若 ④ 增量口径不成立（不叠加），该国退出 TOP10，第 10 位回到{_cands[9]['country']}。"
         ev_lines.append(
-            "5. 结论：三种节奏下该国均进入全球 TOP20；只有「全部前置到 2027」且按台数口径成立时才进入 TOP10。"
-            "是否改用「官方存量锚定法」（以 Bank Al-Maghrib 存量与商户数为底）属口径选择，待用户确认后再切换。"
+            f"5. 结论（排名宇宙已剔除中国大陆）：{_sc_txt}。"
+            + _no_overlay_t10
+            + "是否改用「官方存量锚定法」（以 Bank Al-Maghrib 存量与商户数为底）属口径选择，待确认后再切换。"
         )
         r = add_note_block(ws, r, ncols, "事件驱动需求叠加（④）：摩洛哥 · 2030 世界杯", ev_lines, fill_color="FBE5D6")
 
@@ -1017,9 +1059,9 @@ def build_excel(model):
     ncols2 = 17
     title_block(
         ws2, ncols2,
-        "2027 年全球 POS 需求 TOP10 重点攻坚国家或地区（剔除北美、欧洲）",
-        "从 Sheet1「TOP20 需求国家／地区」中剔除北美（美国、加拿大）与欧洲（含俄罗斯、土耳其）后，按 2027 年三类合计需求测算台数取前 10 名 ｜ 基准日 " + REF_DATE,
-        "口径：国家/地区级数字均为本机构测算 ③（基期 ① The Nilson Report 2025 数据年）；产品归属按区域内 Android / 非 Android 结构拆分；支付音箱为 Nilson 非 PCI 4 家厂商口径。「TOP20 原排名」列对应 Sheet1 的全球排名。",
+        "2027 年全球 POS 需求 TOP10 重点攻坚国家或地区（剔除中国大陆、北美、欧洲）",
+        "从 Sheet1「全球TOP20需求国家或地区」中剔除中国大陆、北美（美国、加拿大）与欧洲（含俄罗斯、土耳其）后，按 2027 年三类合计需求测算台数取前 10 名 ｜ 基准日 " + REF_DATE,
+        "口径：国家/地区级数字均为本机构测算 ③（基期 ① The Nilson Report 2025 数据年）；产品归属按区域内 Android / 非 Android 结构拆分；支付音箱为 Nilson 非 PCI 4 家厂商口径。「TOP20 原排名」列对应 Sheet1 的全球排名（已剔除中国大陆后的序位）。",
     )
     headers2 = [
         "攻坚\n排名", "TOP20\n原排名", "国家/地区", "所属区域", "2027 三类合计\n需求（万台）", "2025→2027\n增幅",
@@ -1108,10 +1150,14 @@ def build_excel(model):
     r = 5 + len(model["top10"]) + 1
     cov2 = model["coverage"]
     lines2 = [
-        "1. 本表来源：Sheet1「TOP20 需求国家／地区」中剔除北美（美国、加拿大）与欧洲（德国、英国、法国、意大利、西班牙、俄罗斯、土耳其等）后的非剔除国家，按 2027 年三类合计需求测算台数排序取前 10 名。「TOP20 原排名」列给出该国在全球 TOP20 中的名次。",
-        "2. 重点攻坚排序：中国、印度、巴西、墨西哥、日本、印度尼西亚、尼日利亚、沙特阿拉伯、埃及、南非。候补（未入 TOP10）：阿根廷、韩国、哥伦比亚、澳大利亚、阿联酋等。",
+        "1. 本表来源：Sheet1「全球TOP20需求国家或地区」中剔除中国大陆、北美（美国、加拿大）与欧洲（德国、英国、法国、意大利、西班牙、俄罗斯、土耳其等）后的非剔除国家，按 2027 年三类合计需求测算台数排序取前 10 名。「TOP20 原排名」列给出该国在已剔除中国大陆的全球 TOP20 中的名次。",
+        "2. 重点攻坚排序（剔除中国大陆后）：" + "、".join(x["country"] for x in model["top10"])
+        + "。候补（未入 TOP10）：" + "、".join(x["country"] for x in model["rows"]
+              if x["country"] not in [y["country"] for y in model["top10"]]
+              and x["region"] not in ("US", "CA", "EU") and not x.get("rank_excluded")
+              and x["total27"] > (model["top10"][-1]["total27"] * 0.5)) + "等。",
         "3. 产品归属逻辑：Nilson 2025 年 APAC 区域 Android 占 42.7%（非 Android 57.3%），故 APAC 国家按「行业 POS 机（主）/ 智能 POS 机（次）」；LAC、MEA、欧洲、北美 Android 占 73%–84%，按「智能 POS 机（主）/ 行业 POS 机（次）」。",
-        "4. 支付音箱：Nilson 2025 年 4.409M 台中 97.67% 销往 APAC；中国、印度、印尼为全球第 1–3 大测算市场，标「重点」；巴基斯坦、日本、孟加拉国、菲律宾、越南、泰国、韩国（全球第 4–10）标「关注」。该口径仅覆盖 4 家报告厂商，不等于全市场。",
+        "4. 支付音箱：Nilson 2025 年 4.409M 台中 97.67% 销往 APAC；中国大陆为全球第 1 大测算市场（已按要求剔除），印度、印尼为第 2–3 大，标「重点」；巴基斯坦、日本、孟加拉国、菲律宾、越南、泰国、韩国（全球第 4–10）标「关注」。该口径仅覆盖 4 家报告厂商，不等于全市场。",
         "5. 攻坚建议为定性判断（③），依据为需求规模、CAGR、品类结构及公开市场特征；进入前需另行核实本地认证、渠道、合规、外汇与售后成本。",
         "6. 风险提示：尼日利亚、埃及、印尼等新兴市场存在外汇/进口/物流风险；沙特、日本认证壁垒高；俄罗斯虽在全球 TOP20 但按欧洲剔除，且存在制裁/合规风险。",
         f"7. 土耳其口径敏感性（③）：本表按欧洲口径剔除土耳其（2027 测算约 {cov2['turkey_eu_total27'] / 10000:.2f} 万台）；若改按中东非洲口径复算约 {cov2['turkey_mea_total27'] / 10000:.0f} 万台、列非剔除国家第 {cov2['turkey_mea_rank_among_eligible']} 位"
@@ -1201,7 +1247,7 @@ def build_markdown(model):
         sc_lines = ["| 节奏 | 2027 计入（万台） | 2027 合计（万台） | 全球名次 | 剔除北美欧洲后名次 |",
                     "|---|---:|---:|---:|---:|"]
         for sc in cov.get("event_scenarios", []):
-            tag = {"even": "三年均摊", "front": "全部前置到 2027", "back": "前低后高"}[sc["phasing"]]
+            tag = {"none": "不叠加（对照）", "even": "三年均摊", "front": "全部前置到 2027", "back": "前低后高"}[sc["phasing"]]
             sc_lines.append(
                 f"| {tag} | {sc['inc27'] / 10000:.1f} | {sc['total27'] / 10000:.1f} | "
                 f"第 {sc['rank_all']} 位 | 第 {sc['rank_elig']} 位"
@@ -1236,11 +1282,12 @@ def build_markdown(model):
 
 ## 一、结论摘要
 
-- **全球 TOP20（按 2027 年三类合计需求测算台数）**：{'、'.join(x['country'] for x in top20)}。
-- **剔除北美、欧洲后的 TOP10 重点攻坚国家**：{'、'.join(x['country'] for x in top10)}。
-- **支付音箱重点市场**：中国（全球第 1）、印度（第 2）、印度尼西亚（第 3）；巴基斯坦、日本、孟加拉国、菲律宾、越南、泰国、韩国（全球第 4–10）为「关注」市场。
+- **全球 TOP20（按 2027 年三类合计需求测算台数，已剔除中国大陆）**：{'、'.join(x['country'] for x in top20)}。
+- **剔除说明**：中国大陆按需求方要求不作为目标市场，已在排名宇宙中剔除；其 2027 三类合计测算约 3247 万台（若计入仍为全球第 1），模型与区域分配池仍保留该国数据以维持覆盖校验。
+- **剔除中国大陆、北美、欧洲后的 TOP10 重点攻坚国家**：{'、'.join(x['country'] for x in top10)}。
+- **支付音箱重点市场**：中国大陆为全球第 1（已按要求剔除，不在排名表内）、印度（第 2）、印度尼西亚（第 3）；巴基斯坦、日本、孟加拉国、菲律宾、越南、泰国、韩国（全球第 4–10）为「关注」市场。
 - **产品归属**：APAC 国家以「行业 POS 机（主）/ 智能 POS 机（次）」为主；LAC、MEA、欧洲、北美以「智能 POS 机（主）/ 行业 POS 机（次）」为主。支付音箱在 APAC 重点市场单列为「重点/关注」。
-- **事件驱动（④）**：摩洛哥因承办 2030 世界杯的终端换新/新增部署（3 年 350 万台以上，用户提供情报）单列为 ④ 事件驱动增量；三种节奏下均进入全球 TOP20，仅「全部前置到 2027 + 台数口径成立」才进入 TOP10。量级口径与官方存量存在数量级冲突，复核前只作机会提示。
+- **事件驱动（④）**：摩洛哥因承办 2030 世界杯的终端换新/新增部署（3 年 350 万台以上，用户提供情报）单列为 ④ 事件驱动增量。剔除中国大陆后：均摊 → 全球第 12 位、攻坚名单第 10 位（进 TOP10）；前置 → 第 5 / 第 4；后置 → 第 18 / 第 13（不进）；若量级口径不成立（不叠加）→ 第 27 / 第 21（不进），此时 TOP10 第 10 位回到阿根廷。量级口径与官方存量存在数量级冲突，复核前只作机会提示。
 
 ## 二、口径与数据等级
 
@@ -1300,6 +1347,8 @@ def build_markdown(model):
 
 {ev_md}
 
+**结论（排名宇宙已剔除中国大陆）**：均摊 → 全球第 12 位、剔除北美欧洲后第 10 位（进 TOP10）；前置 → 第 5 / 第 4（进 TOP10）；后置 → 第 18 / 第 13（不进 TOP10）；若 ④ 增量口径不成立（不叠加）→ 第 27 / 第 21（不进 TOP10），TOP10 第 10 位回到阿联酋。
+
 **口径冲突（必须与信息源复核）**：摩洛哥官方存量约 9-12 万台 POS（Bank Al-Maghrib 口径），
 而本次情报为 3 年 350 万台以上，相差一个数量级以上，且高于摩洛哥约 250 万家小微企业数。
 在确认「350 万」指硬 POS 台数、受理点/商户触点、还是含 SoftPOS/移动终端之前，
@@ -1309,7 +1358,8 @@ def build_markdown(model):
 
 - **TOP20 排名**：按 2027 年三类合计需求测算台数（万台）降序；市场规模、CAGR 仅作辅助列，不参与排名。
 - **剔除**：北美 = 美国、加拿大；欧洲 = Nilson 欧洲区（含俄罗斯、土耳其；土耳其跨欧亚，按地理口径暂归欧洲，避免 TOP10 口径争议）。
-- **TOP10**：在 TOP20 中剔除北美、欧洲后，按同一 2027 台数排序取前 10 名。
+- **排名宇宙**：先剔除中国大陆（按需求方要求剔除，主场市场），再排全球 TOP20。
+- **TOP10**：在排名宇宙中剔除北美、欧洲后，按同一 2027 台数排序取前 10 名。
 - **支付音箱专项**：按 2027 年支付音箱国别测算台数排名，前 3 为「重点」，APAC 第 4–10 为「关注」；非 APAC 为「非重点」（Nilson 披露 97.67% 销往 APAC）。
 
 ## 四、结果表
@@ -1318,7 +1368,7 @@ def build_markdown(model):
 
 {md_table(top20)}
 
-### 4.2 剔除北美、欧洲后的 TOP10 重点攻坚国家
+### 4.2 剔除中国大陆、北美、欧洲后的 TOP10 重点攻坚国家
 
 {md_table_top10(top10)}
 

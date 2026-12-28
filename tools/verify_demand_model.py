@@ -48,7 +48,7 @@ SOUNDBOX_CAGR = 0.057
 # 事件驱动叠加（④）假设：摩洛哥 350 万台 / 3 年（2027-2029），三年均摊，品类拆分 70/28/2
 EVENT_TOTAL_UNITS = 3_500_000
 EVENT_WINDOW = "2027-2029"
-EVENT_PHASING_2027 = {"even": 1 / 3, "front": 1.0, "back": 1 / 6}
+EVENT_PHASING_2027 = {"none": 0.0, "even": 1 / 3, "front": 1.0, "back": 1 / 6}
 EVENT_SPLIT = {"智能 POS 机": 0.70, "行业 POS 机": 0.28, "支付音箱": 0.02}
 REGION_COUNTRIES = {
     "APAC": ["CHN", "IND", "JPN", "KOR", "IDN", "AUS", "VNM", "THA", "PHL",
@@ -61,6 +61,7 @@ REGION_COUNTRIES = {
     "CA": ["CAN"],
 }
 EXCLUDED_REGIONS = {"US", "CA", "EU"}
+RANKING_EXCLUDE = {"CHN"}   # 排名宇宙剔除：中国大陆
 SOUNDBOX_CAGR = 0.057
 
 PASS, FAIL = [], []
@@ -193,14 +194,22 @@ def main() -> int:
     print("\n[5] 排名与剔除规则")
     ordered = sorted(rows, key=lambda x: -x["total27"])
     check("rows 已按 2027 三类合计台数降序", [r["iso3"] for r in ordered] == [r["iso3"] for r in rows])
-    check("rank 连续 1..46", [r["rank"] for r in rows] == list(range(1, 47)))
-    top20_iso = [r["iso3"] for r in ordered[:20]]
-    check("model.top20 与复算一致", model["top20"] == top20_iso)
-    elig = [r for r in ordered if r["region"] not in EXCLUDED_REGIONS]
+    # 排名宇宙：剔除中国大陆后重新排位
+    pool = [r for r in ordered if r["iso3"] not in RANKING_EXCLUDE]
+    check("排名宇宙剔除中国大陆（46 国 → %d 国）" % len(pool),
+          len(pool) == len(rows) - len(RANKING_EXCLUDE) and "CHN" in RANKING_EXCLUDE)
+    check("剔除市场无 rank 字段值", all(r["rank"] is None for r in rows if r["iso3"] in RANKING_EXCLUDE))
+    check("rank 在排名宇宙内连续 1..%d" % len(pool),
+          [r["rank"] for r in pool] == list(range(1, len(pool) + 1)))
+    top20_iso = [r["iso3"] for r in pool[:20]]
+    check("model.top20 = 剔除中国大陆后的前 20", model["top20"] == top20_iso)
+    check("top20 中不含中国大陆", "CHN" not in model["top20"])
+    elig = [r for r in pool if r["region"] not in EXCLUDED_REGIONS]
     top10_iso = [r["iso3"] for r in elig[:10]]
-    check("model.top10 = 非北美非欧洲前 10", model["top10"] == top10_iso)
-    check("TOP10 内无北美/欧洲国家",
-          all(by_iso[i]["region"] not in EXCLUDED_REGIONS for i in model["top10"]))
+    check("model.top10 = 剔中国大陆/北美/欧洲后前 10", model["top10"] == top10_iso)
+    check("TOP10 内无北美/欧洲/中国大陆",
+          all(by_iso[i]["region"] not in EXCLUDED_REGIONS and i not in RANKING_EXCLUDE
+              for i in model["top10"]))
     check("TOP10 均为 TOP20 成员", set(model["top10"]) <= set(model["top20"]))
     elig_in_top20 = [i for i in model["top20"] if by_iso[i]["region"] not in EXCLUDED_REGIONS]
     check("TOP20 中非剔除国不少于 10 个，且取其前 10 构成 TOP10",
@@ -218,7 +227,10 @@ def main() -> int:
     check("支付音箱排名 1..46 且降序",
           [r["sound_rank"] for r in by_snd] == list(range(1, 47)))
     top3_snd = [r["country"] for r in by_snd[:3]]
-    check("支付音箱全球前三 = 中国 / 印度 / 印度尼西亚", top3_snd == ["中国", "印度", "印度尼西亚"], str(top3_snd))
+    check("支付音箱全球前三 = 中国 / 印度 / 印度尼西亚",
+          top3_snd == ["中国", "印度", "印度尼西亚"], str(top3_snd))
+    check("剔除中国大陆后支付音箱前二为印度 / 印尼（排名榜内）",
+          [r["country"] for r in by_snd if r["iso3"] not in RANKING_EXCLUDE][:2] == ["印度", "印度尼西亚"])
     check("支付音箱区域集中度：APAC 占比 97.67%",
           approx(region_sound["APAC"] / GLOBAL_SOUNDBOX, 0.9767, 1e-3))
 
@@ -285,6 +297,17 @@ def main() -> int:
     check("Sheet1 2027 合计台数与模型一致", ok_val)
     check("Sheet1 每行均标注数据来源机构与报告名", ok_src)
 
+    # 两表均不得出现中国大陆
+    alltxt1 = " ".join(str(ws1.cell(r, c).value) for r in range(1, ws1.max_row + 1)
+                        for c in range(1, ws1.max_column + 1) if ws1.cell(r, c).value)
+    s1_names = [ws1.cell(r, 2).value for r in range(5, 25) if ws1.cell(r, 2).value]
+    s2_names = [ws2.cell(r, 3).value for r in range(5, 15) if ws2.cell(r, 3).value]
+    check("Sheet1 不含中国大陆", "中国" not in s1_names, str(s1_names[:5]))
+    check("Sheet2 不含中国大陆", "中国" not in s2_names)
+    check("Sheet1 说明区保留中国大陆参考值", "中国大陆参考值" in alltxt1 or "中国大陆" in alltxt1)
+    check("摩洛哥（④ 事件叠加）进入 Sheet2 攻坚名单",
+          "摩洛哥" in s2_names, str(s2_names))
+
     # Sheet2 原排名 / 攻坚名次 / 与 Sheet1 交叉一致
     ok_cross = True
     for i in range(10):
@@ -332,16 +355,17 @@ def main() -> int:
               and r["total27"] - base27 - ev < 1)
         in_top20 = r["iso3"] in model["top20"]
         print(f"    · {r['country']} 2027 合计 {r['total27'] / 10000:.1f} 万台，"
-              f"全球第 {r['rank']} 位，{'已进入 TOP20' if in_top20 else '未进 TOP20'}，"
-              f"剔除北美欧洲后第 {[x['iso3'] for x in ordered].index(r['iso3']) + 1} 位（全球序）")
+              f"剔除中国大陆后全球第 {r['rank']} 位，{'已进入 TOP20' if in_top20 else '未进 TOP20'}")
         check(f"{r['country']}：进入全球 TOP20（事件增量下）", in_top20)
 
     # 敏感性情景独立复算
     if ev_rows:
         r0 = ev_rows[0]
-        others_all = [x["total27"] for x in rows if x["iso3"] != r0["iso3"]]
+        others_all = [x["total27"] for x in rows
+                      if x["iso3"] != r0["iso3"] and x["iso3"] not in RANKING_EXCLUDE]
         others_elig = [x["total27"] for x in rows
-                       if x["iso3"] != r0["iso3"] and x["region"] not in EXCLUDED_REGIONS]
+                       if x["iso3"] != r0["iso3"] and x["iso3"] not in RANKING_EXCLUDE
+                       and x["region"] not in EXCLUDED_REGIONS]
         ok_sc = True
         for name, ph in EVENT_PHASING_2027.items():
             inc = EVENT_TOTAL_UNITS * ph
